@@ -371,6 +371,225 @@
     font-size: 13px;
     font-weight: 800;
   }
+
+  /* 단계 A: 호일 부스터 팩 봉지 */
+  .pack-rip-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0 2px;
+  }
+  .pack-foil {
+    position: relative;
+    width: 186px;
+    height: 236px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #2a3668 0%, #4b5da3 38%, #1f294d 68%, #3c4c87 100%);
+    border: 2px solid #93c5fd;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    touch-action: none;
+    cursor: grab;
+  }
+  .pack-foil::before {
+    content: "";
+    position: absolute;
+    inset: -40%;
+    background: linear-gradient(115deg, transparent 36%, rgba(255,255,255,0.22) 48%, transparent 60%);
+    animation: foilSheen 2.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .pack-foil.max-R { border-color: var(--r-color); box-shadow: 0 0 22px rgba(56,189,248,0.45); }
+  .pack-foil.max-E {
+    border-color: #e879f9;
+    background: linear-gradient(135deg, #3b1c5a 0%, #6d28d9 42%, #24194a 70%, #9333ea 100%);
+    box-shadow: 0 0 26px rgba(192,132,252,0.7);
+  }
+  .pack-tear-strip {
+    position: relative;
+    width: 100%;
+    height: 44px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(15,23,42,0.5));
+    border-bottom: 2px dashed rgba(255,255,255,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 900;
+    color: #f8fafc;
+    letter-spacing: 0.4px;
+    z-index: 2;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .pack-foil.ripping .pack-tear-strip {
+    transform: translate(140px, -45px) rotate(18deg);
+    opacity: 0;
+  }
+  .pack-seam {
+    position: absolute;
+    top: 41px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 3;
+    transition: opacity 0.12s ease, height 0.12s ease;
+  }
+  .pack-foil.max-C .pack-seam { background: #e2e8f0; box-shadow: 0 0 10px #fff; }
+  .pack-foil.max-R .pack-seam { background: #38bdf8; box-shadow: 0 0 14px #38bdf8; opacity: 0.7; }
+  .pack-foil.max-E .pack-seam {
+    background: linear-gradient(90deg, #c084fc, #fde047, #38bdf8, #f472b6);
+    box-shadow: 0 0 18px #e879f9;
+    opacity: 0.9;
+    height: 8px;
+  }
+  .pack-foil-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    z-index: 1;
+    padding: 8px;
+    text-align: center;
+  }
+
+  /* 단계 B: 1장씩 넘겨 까기 */
+  .pack-stack-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .pack-stack-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .epic-banner {
+    background: linear-gradient(90deg, #7e22ce, #db2777, #f59e0b);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 2px 10px;
+    border-radius: 999px;
+    animation: bumpPop 0.35s ease;
+  }
+  @keyframes bumpPop {
+    0% { transform: scale(0.7); }
+    60% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  .pack-stack-wrap {
+    position: relative;
+    width: 176px;
+    height: 224px;
+    perspective: 900px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .pack-stack-shadow {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background: #1b2442;
+    border: 2px solid #3c4d80;
+    pointer-events: none;
+  }
+  .pack-stack-shadow.s1 { transform: translate(6px, 5px); opacity: 0.75; }
+  .pack-stack-shadow.s2 { transform: translate(11px, 10px); opacity: 0.45; }
+  .pack-stack-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.34s cubic-bezier(.2,.8,.3,1);
+    z-index: 2;
+  }
+  .pack-stack-wrap.flipped .pack-stack-card { transform: rotateY(180deg); }
+  .pack-stack-wrap.anticipation-r {
+    animation: pulseBlue 0.18s ease infinite alternate;
+  }
+  .pack-stack-wrap.anticipation-e {
+    animation: chargeShake 0.1s linear infinite;
+    filter: drop-shadow(0 0 22px #e879f9);
+  }
+  @keyframes pulseBlue {
+    from { filter: drop-shadow(0 0 6px #38bdf8); }
+    to { filter: drop-shadow(0 0 18px #38bdf8); }
+  }
+  @keyframes chargeShake {
+    0% { transform: translate(-3px, 1px) scale(1.03); }
+    25% { transform: translate(3px, -2px) scale(1.05); }
+    50% { transform: translate(-2px, -1px) scale(1.04); }
+    75% { transform: translate(3px, 2px) scale(1.06); }
+    100% { transform: translate(-3px, 1px) scale(1.03); }
+  }
+  .stack-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 10px;
+    overflow: hidden;
+  }
+  .stack-back {
+    background: linear-gradient(135deg, #273257, #161d36);
+    border: 3px solid #596db0;
+    gap: 6px;
+  }
+  .stack-front {
+    transform: rotateY(180deg);
+    background: var(--panel-2);
+    border: 3px solid var(--c-color);
+    text-align: center;
+    gap: 6px;
+  }
+  .pack-stack-wrap.rarity-R .stack-front {
+    border-color: var(--r-color);
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.5);
+  }
+  .pack-stack-wrap.rarity-E .stack-front {
+    border-color: #e879f9;
+    background: linear-gradient(160deg, #2c1b47, #1d223d);
+    box-shadow: 0 0 28px rgba(192, 132, 252, 0.85);
+  }
+  /* 홀로그램 반사광 */
+  .holo-R::before, .holo-E::before {
+    content: "";
+    position: absolute;
+    inset: -50%;
+    pointer-events: none;
+    z-index: 3;
+    animation: foilSheen 2.1s linear infinite;
+  }
+  .holo-R::before {
+    background: linear-gradient(120deg, transparent 35%, rgba(56,189,248,0.28) 50%, transparent 65%);
+  }
+  .holo-E::before {
+    background: linear-gradient(120deg, transparent 28%, rgba(244,114,182,0.34) 42%, rgba(250,204,21,0.34) 50%, rgba(56,189,248,0.34) 58%, transparent 72%);
+  }
+  @keyframes foilSheen {
+    0% { transform: translateX(-65%) translateY(-10%); }
+    100% { transform: translateX(65%) translateY(10%); }
+  }
+
+  /* 단계 C: 5장 전체 선택 격자 */
   .pack-cards {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -381,6 +600,7 @@
     min-width: 0;
     height: 86px;
     cursor: pointer;
+    touch-action: manipulation;
   }
   .pack-card-inner {
     position: relative;
@@ -405,6 +625,7 @@
     align-items: center;
     justify-content: center;
     padding: 4px 2px;
+    overflow: hidden;
   }
   .pack-back {
     background: linear-gradient(135deg, #273257, #1a213b);
@@ -616,14 +837,15 @@
 
   <div class="pack-overlay" id="packOverlay">
     <div class="pack-head">
-      <span id="packTitle">📦 카드 팩 (1장을 골라 배치)</span>
+      <span id="packTitle">📦 부스터 팩</span>
       <div style="display:flex;gap:5px;">
-        <button class="small" id="btnFlipAll">모두 뒤집기</button>
+        <button class="small" id="btnFlipAll">한 번에 다 까기</button>
         <button class="small" id="btnSkipPack">다 팔기 (+2G)</button>
       </div>
     </div>
+    <div id="packStageBody"></div>
     <div class="pack-cards" id="packCards"></div>
-    <div style="font-size:11px;color:var(--muted);" id="packHint">카드를 탭해 뒤집고 1장을 배치하세요. 나머지는 일괄 +1G로 팔립니다.</div>
+    <div style="font-size:11px;color:var(--muted);" id="packHint">봉지를 밀어 찢거나 탭해서 카드를 한 장씩 확인하세요.</div>
   </div>
 
   <div class="section-head">
@@ -1382,6 +1604,12 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
   let pendingReplace = null; // { zone:'row'|'bench', idx }
   let renderedPackRef = null;
   let packFlipped = [];
+  let packPhase = 'none'; // 'none' | 'sealed' | 'stack' | 'choose'
+  let packOrder = [];
+  let stackPos = 0;
+  let stackCardFlipped = false;
+  let stackBusy = false;
+  let epicBanner = false;
   let isAnimating = false;
   let resetArmed = false;
   let resetTimer = null;
@@ -1482,6 +1710,19 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     playToneEx(190, 420, 0.11, 'triangle', 0.08, 0.03);
   }
 
+  function sfxRipTear() {
+    playNoise(0.18, 2400, 0.12, 2.0, 'bandpass', 0);
+    playNoise(0.14, 3400, 0.1, 1.4, 'highpass', 0.08);
+    playToneEx(140, 65, 0.15, 'sine', 0.14, 0.12);
+    playToneEx(520, 880, 0.12, 'triangle', 0.08, 0.13);
+  }
+
+  function sfxCharge() {
+    playToneEx(220, 660, 0.44, 'sawtooth', 0.065, 0);
+    playToneEx(330, 990, 0.44, 'triangle', 0.065, 0.02);
+    playNoise(0.42, 1600, 0.05, 2.2, 'bandpass', 0);
+  }
+
   function sfxFlip(rarity) {
     if (rarity === 'E') {
       playToneEx(160, 80, 0.14, 'sine', 0.14, 0);
@@ -1563,6 +1804,47 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     } catch (_) {}
   }
 
+  function rarityRank(r) {
+    return r === 'E' ? 2 : r === 'R' ? 1 : 0;
+  }
+
+  function computePackOrder(pack) {
+    return pack
+      .map((c, idx) => ({ idx, rank: rarityRank(E.CARDS[c.id].rarity) }))
+      .sort((a, b) => a.rank - b.rank || a.idx - b.idx)
+      .map((x) => x.idx);
+  }
+
+  function packMaxRarity(pack) {
+    let best = 'C';
+    for (const c of pack) {
+      const r = E.CARDS[c.id].rarity;
+      if (r === 'E') return 'E';
+      if (r === 'R') best = 'R';
+    }
+    return best;
+  }
+
+  function initPackState(phase) {
+    packOrder = state.pack ? computePackOrder(state.pack) : [];
+    packPhase = state.pack ? phase : 'none';
+    stackPos = 0;
+    stackCardFlipped = false;
+    stackBusy = false;
+    epicBanner = false;
+    renderedPackRef = null;
+    if (phase === 'choose' && state.pack) {
+      packFlipped = state.pack.map(() => true);
+      selectedPackIdx = packOrder.length ? packOrder[packOrder.length - 1] : 0;
+    } else if (state.pack) {
+      packFlipped = state.pack.map(() => false);
+      selectedPackIdx = null;
+    } else {
+      packFlipped = [];
+      selectedPackIdx = null;
+    }
+  }
+
   function loadState() {
     loadMeta();
     try {
@@ -1571,6 +1853,7 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.row) && Array.isArray(parsed.bench)) {
           state = parsed;
+          if (state.pack) initPackState('choose');
           recordDiscoveredFromState();
           return;
         }
@@ -1757,51 +2040,269 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     return div;
   }
 
+  function triggerRipOpen(foilEl) {
+    if (stackBusy || packPhase !== 'sealed') return;
+    stackBusy = true;
+    sfxRipTear();
+    if (foilEl) foilEl.classList.add('ripping');
+    const maxR = packMaxRarity(state.pack);
+    if (maxR === 'E') screenFlash('epic');
+    setTimeout(() => {
+      stackBusy = false;
+      packPhase = 'stack';
+      stackPos = 0;
+      stackCardFlipped = false;
+      epicBanner = false;
+      render();
+    }, 340);
+  }
+
+  async function onStackTap() {
+    if (stackBusy || packPhase !== 'stack' || !state.pack) return;
+    const realIdx = packOrder[stackPos];
+    const c = state.pack[realIdx];
+    const def = E.CARDS[c.id];
+
+    if (!stackCardFlipped) {
+      stackBusy = true;
+      const wrap = document.getElementById('stackCardWrap');
+      if (def.rarity === 'E') {
+        if (wrap) wrap.classList.add('anticipation-e');
+        sfxCharge();
+        await new Promise((r) => setTimeout(r, 480));
+        if (wrap) wrap.classList.remove('anticipation-e');
+        epicBanner = true;
+        screenFlash('epic');
+        document.body.classList.add('shake');
+        setTimeout(() => document.body.classList.remove('shake'), 480);
+        burstParticles('✨', 14);
+        burstParticles('🌟', 10);
+        vibrate(50);
+      } else if (def.rarity === 'R') {
+        if (wrap) wrap.classList.add('anticipation-r');
+        await new Promise((r) => setTimeout(r, 160));
+        if (wrap) wrap.classList.remove('anticipation-r');
+        burstParticles('💎', 6);
+      }
+      stackCardFlipped = true;
+      packFlipped[realIdx] = true;
+      recordDiscovered(c.id);
+      saveState();
+      sfxFlip(def.rarity);
+      if (wrap) wrap.classList.add('flipped');
+      // 설명/배너 갱신을 위해 뒤집기 애니메이션이 끝난 뒤 상태 반영
+      setTimeout(() => {
+        stackBusy = false;
+        renderPack();
+        renderDetail();
+      }, 280);
+      return;
+    }
+
+    // 이미 공개됨 → 다음 장 또는 전체 선택
+    epicBanner = false;
+    if (stackPos + 1 < packOrder.length) {
+      stackPos++;
+      stackCardFlipped = false;
+      playTone(340, 0.05);
+      render();
+    } else {
+      packPhase = 'choose';
+      selectedPackIdx = packOrder[packOrder.length - 1];
+      renderedPackRef = null;
+      playTone(540, 0.08);
+      render();
+    }
+  }
+
   function renderPack() {
     const overlay = document.getElementById('packOverlay');
+    const stageBody = document.getElementById('packStageBody');
     const cardsEl = document.getElementById('packCards');
+    const titleEl = document.getElementById('packTitle');
+    const hintEl = document.getElementById('packHint');
+    const btnFlipAll = document.getElementById('btnFlipAll');
+
     if (!state.pack) {
       overlay.classList.remove('open');
+      stageBody.innerHTML = '';
+      cardsEl.innerHTML = '';
       selectedPackIdx = null;
       pendingReplace = null;
       renderedPackRef = null;
+      packPhase = 'none';
+      packOrder = [];
       packFlipped = [];
       return;
     }
     overlay.classList.add('open');
+    if (packOrder.length !== state.pack.length) {
+      packOrder = computePackOrder(state.pack);
+    }
     if (packFlipped.length !== state.pack.length) {
       packFlipped = state.pack.map(() => false);
     }
+    if (packPhase === 'none') packPhase = 'sealed';
+
+    // 단계 A: 호일 봉지 찢기
+    if (packPhase === 'sealed') {
+      titleEl.textContent = `📦 부스터 팩 (${state.pack.length}장)`;
+      btnFlipAll.style.display = 'inline-block';
+      cardsEl.style.display = 'none';
+      hintEl.textContent = '절취선을 오른쪽으로 밀어 찢거나 봉지를 탭하세요!';
+
+      const maxR = packMaxRarity(state.pack);
+      stageBody.style.display = 'block';
+      stageBody.innerHTML = `
+        <div class="pack-rip-stage">
+          <div class="pack-foil max-${maxR}" id="packFoil">
+            <div class="pack-tear-strip" id="packTearStrip">✂️ 밀어서 찢기 →</div>
+            <div class="pack-seam" id="packSeam"></div>
+            <div class="pack-foil-body">
+              <div style="font-size:38px;">🎴</div>
+              <div style="font-size:15px;font-weight:900;letter-spacing:0.5px;">PACK HERO</div>
+              <div style="font-size:11px;color:#cbd5e1;">${state.pack.length}장 들어 있음</div>
+              <div style="font-size:11px;color:#fde047;margin-top:4px;">${maxR === 'E' ? '✨ 심상치 않은 빛이 새어나온다!' : maxR === 'R' ? '💎 푸른 빛이 감돈다' : '탭 또는 드래그로 개봉'}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const foil = document.getElementById('packFoil');
+      const strip = document.getElementById('packTearStrip');
+      const seam = document.getElementById('packSeam');
+      let startX = null;
+      let startY = null;
+      let maxProg = 0;
+      let tickStep = 0;
+
+      foil.addEventListener('pointerdown', (e) => {
+        if (stackBusy) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        maxProg = 0;
+        tickStep = 0;
+        try { foil.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      foil.addEventListener('pointermove', (e) => {
+        if (startX === null || stackBusy) return;
+        const dx = Math.max(0, e.clientX - startX);
+        const prog = Math.min(1, dx / 105);
+        maxProg = Math.max(maxProg, prog);
+        strip.style.transform = `translateX(${dx * 0.75}px) rotate(${prog * 8}deg)`;
+        seam.style.opacity = String(Math.min(1, 0.35 + prog * 0.65));
+        seam.style.height = `${6 + prog * 6}px`;
+        if (prog > 0.25 && tickStep === 0) {
+          tickStep = 1;
+          playNoise(0.05, 2100, 0.05, 1.6, 'bandpass');
+        } else if (prog > 0.55 && tickStep === 1) {
+          tickStep = 2;
+          playNoise(0.06, 2600, 0.06, 1.6, 'bandpass');
+        }
+        if (prog >= 0.65) {
+          startX = null;
+          triggerRipOpen(foil);
+        }
+      });
+      foil.addEventListener('pointerup', (e) => {
+        if (startX === null || stackBusy) return;
+        const dx = Math.abs(e.clientX - startX);
+        const dy = Math.abs(e.clientY - startY);
+        startX = null;
+        if (maxProg >= 0.65 || (dx < 12 && dy < 12)) {
+          triggerRipOpen(foil);
+        } else {
+          strip.style.transform = '';
+          seam.style.opacity = '';
+          seam.style.height = '';
+        }
+      });
+      return;
+    }
+
+    // 단계 B: 1장씩 넘겨 까기
+    if (packPhase === 'stack') {
+      const realIdx = packOrder[stackPos];
+      const c = state.pack[realIdx];
+      const def = E.CARDS[c.id];
+      const isLast = stackPos === packOrder.length - 1;
+      titleEl.textContent = `🎴 카드 확인 (${stackPos + 1} / ${packOrder.length})`;
+      btnFlipAll.style.display = 'inline-block';
+      cardsEl.style.display = 'none';
+      hintEl.textContent = stackCardFlipped
+        ? (isLast ? '카드를 탭하면 5장 중 1장 선택 화면으로 넘어갑니다.' : '카드를 탭해 다음 카드를 확인하세요.')
+        : '카드를 탭해서 뒤집어 보세요!';
+
+      const remain = packOrder.length - stackPos - 1;
+      stageBody.style.display = 'block';
+      stageBody.innerHTML = `
+        <div class="pack-stack-stage">
+          <div class="pack-stack-top">
+            <span style="color:var(--gold);">${isLast ? '🔥 마지막 장!' : `남은 카드 ${remain}장`}</span>
+            ${epicBanner && stackCardFlipped ? '<span class="epic-banner">✨ 영웅 카드! ✨</span>' : '<span></span>'}
+          </div>
+          <div class="pack-stack-wrap rarity-${def.rarity} ${stackCardFlipped ? 'flipped' : ''}" id="stackCardWrap">
+            ${remain >= 2 ? '<div class="pack-stack-shadow s2"></div>' : ''}
+            ${remain >= 1 ? '<div class="pack-stack-shadow s1"></div>' : ''}
+            <div class="pack-stack-card">
+              <div class="stack-face stack-back">
+                <div style="font-size:44px;">🎴</div>
+                <div style="font-size:12px;font-weight:800;color:#cbd5e1;">탭해서 뒤집기</div>
+              </div>
+              <div class="stack-face stack-front ${def.rarity === 'E' ? 'holo-E' : def.rarity === 'R' ? 'holo-R' : ''}">
+                <div style="font-size:11px;font-weight:900;color:${def.rarity === 'E' ? '#e879f9' : def.rarity === 'R' ? '#38bdf8' : '#9aa7c7'};">${def.rarity === 'E' ? '★ 영웅 (EPIC) ★' : def.rarity === 'R' ? '◆ 희귀 (RARE)' : '일반 (COMMON)'}</div>
+                <div style="font-size:46px;line-height:1.05;">${def.emoji}</div>
+                <div style="font-size:16px;font-weight:900;">${def.name}</div>
+                <div style="font-size:11px;color:#cbd5e1;line-height:1.3;">${def.desc}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('stackCardWrap').addEventListener('click', onStackTap);
+      return;
+    }
+
+    // 단계 C: 전체 펼쳐서 1장 배치
+    titleEl.textContent = '📦 1장을 골라 배치 (나머지 +1G)';
+    btnFlipAll.style.display = 'none';
+    stageBody.style.display = 'none';
+    stageBody.innerHTML = '';
+    cardsEl.style.display = 'grid';
+    hintEl.textContent = '고를 카드를 탭하고 내 줄이나 보관함 칸을 탭하세요.';
 
     if (renderedPackRef === state.pack && cardsEl.children.length === state.pack.length) {
-      Array.from(cardsEl.children).forEach((wrap, idx) => {
-        wrap.classList.toggle('flipped', Boolean(packFlipped[idx]));
-        wrap.classList.toggle('chosen', selectedPackIdx === idx);
+      Array.from(cardsEl.children).forEach((wrap) => {
+        const realIdx = Number(wrap.dataset.packIdx);
+        wrap.classList.toggle('flipped', Boolean(packFlipped[realIdx]));
+        wrap.classList.toggle('chosen', selectedPackIdx === realIdx);
       });
       return;
     }
 
     renderedPackRef = state.pack;
     cardsEl.innerHTML = '';
-    state.pack.forEach((c, idx) => {
+    packOrder.forEach((realIdx) => {
+      const c = state.pack[realIdx];
       const def = E.CARDS[c.id];
       const wrap = document.createElement('div');
       wrap.className = `pack-card-wrap rarity-${def.rarity}`;
+      wrap.dataset.packIdx = realIdx;
       if (def.rarity === 'E') wrap.classList.add('slow-e');
-      if (packFlipped[idx]) wrap.classList.add('flipped');
-      if (selectedPackIdx === idx) wrap.classList.add('chosen');
+      if (packFlipped[realIdx]) wrap.classList.add('flipped');
+      if (selectedPackIdx === realIdx) wrap.classList.add('chosen');
 
       wrap.innerHTML = `
         <div class="pack-card-inner">
           <div class="pack-face pack-back">🎴</div>
-          <div class="pack-face pack-front">
+          <div class="pack-face pack-front ${def.rarity === 'E' ? 'holo-E' : def.rarity === 'R' ? 'holo-R' : ''}">
             <div style="font-size:24px;line-height:1;">${def.emoji}</div>
             <div style="font-size:11px;font-weight:800;margin-top:3px;">${def.name}</div>
             <div style="font-size:10px;color:#9aa7c7;">${def.rarity} · 팔기 ${E.sellPrice(c)}G</div>
           </div>
         </div>
       `;
-      wrap.addEventListener('click', () => onPackCardClick(idx));
+      wrap.addEventListener('click', () => onPackCardClick(realIdx));
       cardsEl.appendChild(wrap);
     });
   }
@@ -2204,8 +2705,8 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     try {
       state = E.buyPack(state);
       selectedLoc = null;
-      selectedPackIdx = null;
-      packFlipped = state.pack.map(() => false);
+      pendingReplace = null;
+      initPackState('sealed');
       sfxPackOpen();
       saveState();
       render();
@@ -2220,6 +2721,8 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
       recordDiscovered(c.id);
       if (E.CARDS[c.id].rarity === 'E') hasE = true;
     });
+    packPhase = 'choose';
+    renderedPackRef = null;
     if (hasE) {
       screenFlash('epic');
       document.body.classList.add('shake');
@@ -2229,7 +2732,9 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     } else {
       sfxFlip('R');
     }
-    if (selectedPackIdx === null) selectedPackIdx = 0;
+    if (selectedPackIdx === null) {
+      selectedPackIdx = packOrder.length ? packOrder[packOrder.length - 1] : 0;
+    }
     saveState();
     render();
   });
@@ -2237,8 +2742,7 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
   document.getElementById('btnSkipPack').addEventListener('click', () => {
     try {
       state = E.skipPack(state);
-      selectedPackIdx = null;
-      packFlipped = [];
+      initPackState('none');
       sfxCoin();
       saveState();
       render();
@@ -2294,10 +2798,8 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
     e.currentTarget.classList.remove('danger');
     state = E.newRun(Date.now() & 0xfffffff);
     selectedLoc = null;
-    selectedPackIdx = null;
     pendingReplace = null;
-    renderedPackRef = null;
-    packFlipped = [];
+    initPackState('none');
     uiMessage = '';
     document.getElementById('modalBackdrop').classList.remove('open');
     saveState();
@@ -2375,6 +2877,33 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
       render();
       return;
     }
+    if (mode === 'pack_rip') {
+      state.pack = [
+        E.makeCard('sword', 1),
+        E.makeCard('gem', 1),
+        E.makeCard('crown', 1),
+        E.makeCard('dragon', 1),
+        E.makeCard('lens', 1),
+      ];
+      initPackState('sealed');
+      render();
+      return;
+    }
+    if (mode === 'pack_reveal') {
+      state.pack = [
+        E.makeCard('sword', 1),
+        E.makeCard('gem', 1),
+        E.makeCard('crown', 1),
+        E.makeCard('dragon', 1),
+        E.makeCard('lens', 1),
+      ];
+      initPackState('stack');
+      stackPos = 4;
+      stackCardFlipped = true;
+      epicBanner = true;
+      render();
+      return;
+    }
     if (mode === 'pack') {
       state.pack = [
         E.makeCard('crown', 1),
@@ -2383,8 +2912,7 @@ if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
         E.makeCard('dragon', 1),
         E.makeCard('lens', 1),
       ];
-      packFlipped = [true, true, true, true, true];
-      selectedPackIdx = 0;
+      initPackState('choose');
       render();
       return;
     }
