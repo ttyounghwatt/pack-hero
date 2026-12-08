@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>팩 까는 용사 v1</title>
+<style>
+  :root {
+    --bg: #0f1320;
+    --panel: #192036;
+    --panel-2: #222b45;
+    --border: #334166;
+    --text: #f3f6ff;
+    --muted: #9aa7c7;
+    --c-color: #8a97b8;
+    --r-color: #38bdf8;
+    --e-color: #c084fc;
+    --gold: #fbbf24;
+    --win: #4ade80;
+    --lose: #fb7185;
+    --sealed: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    min-height: 100vh;
+    touch-action: manipulation;
+  }
+  button, .slot, .pack-card-wrap { touch-action: manipulation; }
+  button:not(:disabled):active, .slot:active, .pack-card-wrap:active { transform: scale(0.95); }
+  body.shake { animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes screenShake {
+    10%, 90% { transform: translate3d(-2px, 0, 0); }
+    20%, 80% { transform: translate3d(4px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+    40%, 60% { transform: translate3d(5px, 0, 0); }
+  }
+  .app {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 8px 10px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-x: hidden;
+  }
+  /* 상단 바 */
+  .topbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .stat-pill {
+    min-width: 0;
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 4px 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat-pill.boss { border: 1px solid var(--lose); color: #fecdd3; }
+
+  /* 적 영역 */
+  .enemy-box {
+    position: relative;
+    background: linear-gradient(180deg, #1d243b 0%, #151a2c 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .enemy-box.boss {
+    border-color: #e11d48;
+    background: linear-gradient(180deg, #2d1626 0%, #161425 100%);
+  }
+  .enemy-box.hit { animation: enemyHit 0.25s ease; }
+  @keyframes enemyHit {
+    0% { filter: brightness(2.2); transform: scale(1.03); }
+    100% { filter: brightness(1); transform: scale(1); }
+  }
+  .enemy-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .enemy-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .enemy-emoji {
+    font-size: 46px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
+  }
+  .enemy-info { text-align: left; }
+  .enemy-name { font-size: 15px; font-weight: 800; }
+  .enemy-hp { font-size: 24px; font-weight: 900; color: #fda4af; letter-spacing: -0.5px; }
+  .boss-warn {
+    margin-top: 2px;
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    color: #fca5a5;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  /* 예상 피해 & 전투 D 카운터 */
+  .forecast-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .forecast-bar.ok { border-color: rgba(74, 222, 128, 0.5); }
+  .forecast-bar.no { border-color: rgba(251, 113, 133, 0.45); }
+  .battle-counter {
+    display: none;
+    background: #101629;
+    border: 2px solid var(--gold);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .battle-counter.active { display: block; }
+  .battle-d-label { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .battle-d-num {
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1.15;
+    transition: transform 0.12s ease;
+  }
+  .battle-d-num.bump { transform: scale(1.16); }
+  .battle-event-text { font-size: 12px; color: #e2e8f0; min-height: 17px; margin-top: 2px; }
+
+  /* 카드 줄 / 보관함 */
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .slot {
+    position: relative;
+    min-width: 0;
+    height: 92px;
+    background: var(--panel);
+    border: 2px dashed #2e3b5e;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    padding: 4px 2px 14px;
+  }
+  .slot.locked {
+    background: #111524;
+    border: 1px solid #202840;
+    color: #4b5675;
+    cursor: default;
+  }
+  .slot.filled {
+    border-style: solid;
+    background: var(--panel-2);
+  }
+  .slot.rarity-C { border-color: var(--c-color); }
+  .slot.rarity-R { border-color: var(--r-color); box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.16); }
+  .slot.rarity-E { border-color: var(--e-color); box-shadow: inset 0 0 14px rgba(192, 132, 252, 0.25); }
+  .slot.selected {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 2px #fde047, 0 6px 14px rgba(250, 204, 21, 0.28);
+  }
+  .slot.target-ok {
+    border-color: var(--win);
+    box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.5);
+  }
+  .slot.target-merge {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.7);
+  }
+  .slot.target-replace {
+    border-color: var(--lose);
+    box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.8);
+  }
+  .slot.sealed {
+    background: #281622;
+    border-color: var(--sealed);
+  }
+  .slot.sealed::after {
+    content: "🔒봉인";
+    position: absolute;
+    bottom: 2px;
+    left: 3px;
+    background: rgba(220, 38, 38, 0.92);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .slot.firing {
+    animation: cardBounce 0.28s ease;
+    box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(251, 191, 36, 0.7);
+    z-index: 4;
+  }
+  .slot.lvup-flash {
+    animation: lvFlash 0.65s ease;
+  }
+  .slot.err-shake {
+    animation: errShake 0.28s ease;
+  }
+  @keyframes errShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+  @keyframes cardBounce {
+    0% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(-10px) scale(1.09); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @keyframes lvFlash {
+    0% { box-shadow: 0 0 0 4px #fde047, 0 0 26px #fde047; transform: scale(1.12); }
+    100% { box-shadow: none; transform: scale(1); }
+  }
+  .slot-num {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #7c8cb5;
+  }
+  .card-stars {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    font-size: 9px;
+    color: var(--gold);
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .card-emoji { font-size: 25px; line-height: 1.05; margin-top: 6px; }
+  .card-name {
+    font-size: 10px;
+    font-weight: 700;
+    color: #dbe4ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    margin-top: 2px;
+  }
+  .card-badge {
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #101526;
+    color: #fde68a;
+  }
+  .card-badge.mult { color: #93c5fd; }
+  .card-badge.util { color: #86efac; }
+  .amp-chip {
+    position: absolute;
+    top: 15px;
+    right: 2px;
+    font-size: 9px;
+    font-weight: 900;
+    background: #ea580c;
+    color: #fff;
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .popup-float {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    font-weight: 900;
+    color: #fde047;
+    text-shadow: 0 2px 6px #000;
+    pointer-events: none;
+    animation: popRise 0.65s ease forwards;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .popup-float.big { font-size: 18px; color: #60a5fa; }
+  @keyframes popRise {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+    40% { opacity: 1; transform: translate(-50%, -14px) scale(1.12); }
+    100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
+  }
+
+  /* 상세 설명 패널 */
+  .detail-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 52px;
+    font-size: 12px;
+  }
+  .detail-text { flex: 1; line-height: 1.35; color: #dbe4ff; }
+  .detail-muted { color: var(--muted); }
+
+  /* 팩 열기 영역 */
+  .pack-overlay {
+    display: none;
+    background: #141a2e;
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    padding: 10px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pack-overlay.open { display: flex; }
+  .pack-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .pack-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pack-card-wrap {
+    perspective: 700px;
+    min-width: 0;
+    height: 86px;
+    cursor: pointer;
+  }
+  .pack-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.38s cubic-bezier(.2,.8,.3,1);
+  }
+  .pack-card-wrap.slow-e .pack-card-inner {
+    transition: transform 0.6s cubic-bezier(.16,1,.3,1);
+  }
+  .pack-card-wrap.flipped .pack-card-inner {
+    transform: rotateY(180deg);
+  }
+  .pack-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 2px;
+  }
+  .pack-back {
+    background: linear-gradient(135deg, #273257, #1a213b);
+    border: 2px solid #4c5d94;
+    font-size: 26px;
+  }
+  .pack-front {
+    transform: rotateY(180deg);
+    background: var(--panel-2);
+    border: 2px solid var(--c-color);
+  }
+  .pack-card-wrap.rarity-R .pack-front {
+    border-color: var(--r-color);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+  .pack-card-wrap.rarity-E .pack-front {
+    border-color: var(--e-color);
+    box-shadow: 0 0 18px rgba(192, 132, 252, 0.72);
+  }
+  .pack-card-wrap.chosen .pack-front {
+    box-shadow: 0 0 0 3px #fde047, 0 0 18px rgba(250, 204, 21, 0.6);
+  }
+
+  /* 버튼 */
+  .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 6px;
+  }
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 4px;
+    font-size: 12px;
+    font-weight: 800;
+    min-width: 0;
+    cursor: pointer;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.primary {
+    background: linear-gradient(180deg, #ef4444, #dc2626);
+    border-color: #f87171;
+    color: #fff;
+  }
+  button.pack-btn {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    border-color: #fbbf24;
+    color: #111827;
+  }
+  button.slot-btn {
+    background: linear-gradient(180deg, #2563eb, #1d4ed8);
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  button.small { padding: 6px 9px; font-size: 11px; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+
+  /* 하단 바 */
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 4px;
+    border-top: 1px solid #1e2640;
+  }
+  .speed-group { display: inline-flex; gap: 3px; }
+  .speed-group button.active { background: #3b82f6; color: #fff; border-color: #93c5fd; }
+
+  /* 모달 (게임 오버 / 도감) */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 9, 18, 0.82);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: min(370px, calc(100vw - 24px));
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  .modal h2 { margin: 0; font-size: 20px; }
+  .codex-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    max-height: 280px;
+    overflow-y: auto;
+    text-align: center;
+    font-size: 11px;
+  }
+  .codex-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 3px;
+  }
+  .codex-item.unknown { opacity: 0.4; }
+  .particle {
+    position: fixed;
+    font-size: 22px;
+    pointer-events: none;
+    z-index: 60;
+    animation: particleFly 0.8s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.8); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.3); }
+  }
+  .proj {
+    position: fixed;
+    font-size: 22px;
+    pointer-events: none;
+    z-index: 65;
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.95));
+    transition: transform 0.21s cubic-bezier(.22,.8,.36,1), opacity 0.21s ease;
+  }
+  .shockwave {
+    position: fixed;
+    width: 36px;
+    height: 36px;
+    margin-left: -18px;
+    margin-top: -18px;
+    border-radius: 999px;
+    border: 3px solid var(--gold);
+    pointer-events: none;
+    z-index: 58;
+    animation: shockExpand 0.45s ease-out forwards;
+  }
+  @keyframes shockExpand {
+    0% { opacity: 0.95; transform: scale(0.4); }
+    100% { opacity: 0; transform: scale(3.4); }
+  }
+  .screen-flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 55;
+    animation: screenFlashAnim 0.48s ease-out forwards;
+  }
+  .screen-flash.epic { background: radial-gradient(circle, rgba(192,132,252,0.42), rgba(168,85,247,0.12)); }
+  .screen-flash.lose { box-shadow: inset 0 0 90px 26px rgba(239,68,68,0.65); background: rgba(239,68,68,0.15); }
+  @keyframes screenFlashAnim {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  #selftest {
+    position: fixed;
+    bottom: 4px;
+    right: 6px;
+    font-size: 10px;
+    color: #4ade80;
+    z-index: 99;
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="stat-pill" id="uiHearts">❤️ ×3</div>
+    <div class="stat-pill" id="uiGold">💰 10G</div>
+    <div class="stat-pill" id="uiStage">단계 1</div>
+    <div class="stat-pill" id="uiBest">🏆 1</div>
+  </div>
+
+  <div class="enemy-box" id="enemyBox">
+    <div class="enemy-head">
+      <span id="enemyTag">일반 몬스터</span>
+      <span id="enemyStageInfo">1단계</span>
+    </div>
+    <div class="enemy-main">
+      <div class="enemy-emoji" id="enemyEmoji">👾</div>
+      <div class="enemy-info">
+        <div class="enemy-name" id="enemyName">슬라임</div>
+        <div class="enemy-hp" id="enemyHp">8</div>
+      </div>
+    </div>
+    <div class="boss-warn" id="bossWarn" style="display:none;">🔒 1번 칸 봉인</div>
+  </div>
+
+  <div class="forecast-bar ok" id="forecastBar">
+    <span id="forecastText">예상 피해 5 / 적 체력 8 ❌</span>
+    <span id="piggyPreview" style="font-size:12px;color:var(--gold);"></span>
+  </div>
+
+  <div class="battle-counter" id="battleCounter">
+    <div class="battle-d-label">누적 피해</div>
+    <div class="battle-d-num" id="battleDNum" style="font-size:24px;">0</div>
+    <div class="battle-event-text" id="battleEventText">전투 준비</div>
+  </div>
+
+  <div class="pack-overlay" id="packOverlay">
+    <div class="pack-head">
+      <span id="packTitle">📦 카드 팩 (1장을 골라 배치)</span>
+      <div style="display:flex;gap:5px;">
+        <button class="small" id="btnFlipAll">모두 뒤집기</button>
+        <button class="small" id="btnSkipPack">다 팔기 (+2G)</button>
+      </div>
+    </div>
+    <div class="pack-cards" id="packCards"></div>
+    <div style="font-size:11px;color:var(--muted);" id="packHint">카드를 탭해 뒤집고 1장을 배치하세요. 나머지는 일괄 +1G로 팔립니다.</div>
+  </div>
+
+  <div class="section-head">
+    <span>내 줄 (왼쪽부터 발동)</span>
+    <span id="slotCountText">5 / 10칸</span>
+  </div>
+  <div class="grid-5" id="rowGrid"></div>
+
+  <div class="section-head">
+    <span>보관함 (전투 미참여)</span>
+    <span style="font-size:11px;">여유 카드 보관</span>
+  </div>
+  <div class="grid-3" id="benchGrid"></div>
+
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-text detail-muted" id="detailText">카드를 탭하면 설명이 나옵니다. 두 번째 탭으로 옮기거나 합칩니다.</div>
+    <button class="small danger" id="btnSell" style="display:none;flex-shrink:0;white-space:nowrap;">팔기 +1G</button>
+  </div>
+
+  <div class="actions">
+    <button class="pack-btn" id="btnBuyPack">팩 사기 5G</button>
+    <button class="slot-btn" id="btnBuySlot">칸 +1 (10G)</button>
+    <button class="primary" id="btnFight">⚔️ 싸우기</button>
+  </div>
+
+  <div class="footer">
+    <span>시드 <b id="uiSeed">1</b> · v1</span>
+    <div class="speed-group">
+      <button class="small active" data-speed="1">1×</button>
+      <button class="small" data-speed="2">2×</button>
+      <button class="small" data-speed="0">즉시</button>
+    </div>
+    <div style="display:flex;gap:4px;">
+      <button class="small" id="btnCodex">📖도감</button>
+      <button class="small" id="btnSound">🔊</button>
+      <button class="small" id="btnReset">처음부터</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<script id="engine">
+const CONFIG = {
+  version: 'v1',
+  startHearts: 3,
+  startGold: 10,
+  startSlots: 5,
+  maxSlots: 10,
+  benchSlots: 3,
+  maxLevel: 4,
+  packCost: 5,
+  packSize: 5,
+  maxPackSize: 8,
+  slotCosts: [10, 20, 40, 80, 160],
+  rarityProbs: {
+    R: 0.25,
+    epicBase: 0.05,
+    epicPerStage: 0.01,
+    epicMax: 0.15,
+  },
+  sellPrices: { C: 1, R: 2, E: 3 },
+  packPickRefund: 1,
+  packSkipRefund: 2,
+  maxFires: 200,
+  enemyBaseHp: 8,
+  enemyGrowth: 2.0,
+  lateStart: 5,
+  lateAccel: 1.60,
+  bossEvery: 5,
+  bossHpMult: 1.5,
+  winBaseGold: 5,
+  maxStageGold: 10,
+  loseGold: 3,
+};
+
+const CARDS = {
+  sword:   { id: 'sword',   emoji: '🗡️', name: '검',         rarity: 'C', tag: 'atk',     base: 5,   desc: '피해 +5 (레벨마다 ×2)' },
+  bow:     { id: 'bow',     emoji: '🏹', name: '활',         rarity: 'C', tag: 'atk',     base: 3,   desc: '피해 3 + (왼쪽의 봉인 안 된 공격 카드 수 × 2). 레벨은 전체에 ×2^(Lv-1).' },
+  hammer:  { id: 'hammer',  emoji: '🔨', name: '망치',       rarity: 'C', tag: 'atk',     base: 4,   desc: '피해 4. 1번 칸이면 +16 추가(합 20). 레벨마다 ×2.' },
+  sprout:  { id: 'sprout',  emoji: '🌱', name: '새싹',       rarity: 'C', tag: 'atk',     base: 2,   desc: '피해 2 + 누적치. 전투마다 누적 +2(영구).' },
+  lens:    { id: 'lens',    emoji: '🔍', name: '돋보기',     rarity: 'C', tag: 'mult',    m1: 1.5, desc: '현재 피해 ×1.5 (Lv마다 +0.5)' },
+  piggy:   { id: 'piggy',   emoji: '🐷', name: '저금통',     rarity: 'C', tag: 'util',    gold: 2, desc: '승리 시 골드 +2×Lv (불꽃 증폭 반영)' },
+  dragon:  { id: 'dragon',  emoji: '🐉', name: '새끼용',     rarity: 'R', tag: 'atk',     base: 20,  desc: '피해 +20 (레벨마다 ×2)' },
+  mirror:  { id: 'mirror',  emoji: '🪞', name: '거울',       rarity: 'R', tag: 'atk',     base: 0,   desc: '줄에서 가장 센 다른 공격 카드 값(증폭 포함, 거울 제외) × 2^(Lv-1)' },
+  gem:     { id: 'gem',     emoji: '💎', name: '보석',       rarity: 'R', tag: 'mult',    m1: 2.0, desc: '현재 피해 ×2 (Lv마다 +1)' },
+  fire:    { id: 'fire',    emoji: '🔥', name: '불꽃',       rarity: 'R', tag: 'amp',     desc: '바로 오른쪽 공격·배수·저금통 카드 수치 ×(1+Lv)' },
+  twin:    { id: 'twin',    emoji: '👯', name: '쌍둥이',     rarity: 'R', tag: 'trigger', desc: '바로 왼쪽 카드를 Lv번 더 발동 (불꽃·재발동 카드는 효과 없음)' },
+  clover:  { id: 'clover',  emoji: '🍀', name: '네잎클로버', rarity: 'R', tag: 'util',    desc: '내 줄에 있으면 팩 카드 수 +Lv (최대 8장)' },
+  skull:   { id: 'skull',   emoji: '💀', name: '외톨이해골', rarity: 'R', tag: 'mult',    m1: 4.0, desc: '양옆 칸이 비었으면 현재 피해 ×4 (Lv마다 +3). 줄 끝은 빈 칸 취급.' },
+  crown:   { id: 'crown',   emoji: '👑', name: '왕관',       rarity: 'E', tag: 'mult',    m1: 3.0, desc: '현재 피해 ×3 (Lv마다 +2)' },
+  volcano: { id: 'volcano', emoji: '🌋', name: '화산',       rarity: 'E', tag: 'atk',     base: 5,   desc: '피해 5 × 현재 단계 (레벨마다 ×2)' },
+  tree:    { id: 'tree',    emoji: '🌳', name: '세계수',     rarity: 'E', tag: 'atk',     base: 10,  desc: '피해 10 시작. 전투마다 ×1.5 내림 성장(영구).' },
+  rewind:  { id: 'rewind',  emoji: '🔁', name: '되감기',     rarity: 'E', tag: 'trigger', desc: '왼쪽 배수 카드 전부(해골 포함)를 왼쪽부터 1회씩 다시 발동 ×Lv' },
+};
+
+const ENEMIES = [
+  { emoji: '👾', name: '슬라임' },
+  { emoji: '🦇', name: '동굴박쥐' },
+  { emoji: '👺', name: '고블린' },
+  { emoji: '🐺', name: '그림자늑대' },
+  { emoji: '🗿', name: '돌골렘' },
+  { emoji: '👻', name: '유령기사' },
+  { emoji: '🦂', name: '독전갈' },
+  { emoji: '🧌', name: '트롤' },
+];
+const BOSSES = [
+  { emoji: '👹', name: '심연의 오니' },
+  { emoji: '🐲', name: '고대 흑룡' },
+  { emoji: '👿', name: '마왕의 사자' },
+  { emoji: '🤖', name: '강철 거신' },
+];
+
+const RARITY_POOLS = {
+  C: Object.keys(CARDS).filter((id) => CARDS[id].rarity === 'C'),
+  R: Object.keys(CARDS).filter((id) => CARDS[id].rarity === 'R'),
+  E: Object.keys(CARDS).filter((id) => CARDS[id].rarity === 'E'),
+};
+
+function nextRand(rng) {
+  let t = (rng + 0x6d2b79f5) | 0;
+  let nextRng = t;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  const val = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  return { val, rng: nextRng >>> 0 };
+}
+
+function makeCard(id, lv = 1) {
+  const def = CARDS[id];
+  if (!def) throw new Error(`알 수 없는 카드: ${id}`);
+  const c = { id, lv };
+  if (id === 'sprout') c.bonus = 0;
+  if (id === 'tree') c.val = def.base;
+  return c;
+}
+
+function cloneState(state) {
+  return structuredClone(state);
+}
+
+function pickBossSealedSlot(row, rng) {
+  const occupied = [];
+  for (let i = 0; i < row.length; i++) {
+    if (row[i]) occupied.push(i);
+  }
+  if (occupied.length === 0) return { slot: 0, rng };
+  const r = nextRand(rng);
+  const idx = Math.floor(r.val * occupied.length);
+  return { slot: occupied[idx], rng: r.rng };
+}
+
+function newRun(seed = 1) {
+  const startSeed = (Number(seed) || 1) >>> 0;
+  const row = Array(CONFIG.startSlots).fill(null);
+  row[0] = makeCard('sword', 1);
+  const bench = Array(CONFIG.benchSlots).fill(null);
+  const state = {
+    seed: startSeed,
+    rng: startSeed,
+    stage: 1,
+    hearts: CONFIG.startHearts,
+    gold: CONFIG.startGold,
+    row,
+    bench,
+    pack: null,
+    sealedSlot: null,
+    over: false,
+  };
+  if (state.stage % CONFIG.bossEvery === 0) {
+    const picked = pickBossSealedSlot(state.row, state.rng);
+    state.sealedSlot = picked.slot;
+    state.rng = picked.rng;
+  }
+  return state;
+}
+
+function enemyFor(state) {
+  const stage = state.stage;
+  const isBoss = stage % CONFIG.bossEvery === 0;
+  const extra = Math.max(0, stage - CONFIG.lateStart);
+  const accel = Math.pow(CONFIG.lateAccel, (extra * (extra + 1)) / 2);
+  const raw = CONFIG.enemyBaseHp * Math.pow(CONFIG.enemyGrowth, stage - 1) * accel;
+  const hp = Math.round(raw * (isBoss ? CONFIG.bossHpMult : 1));
+  const pool = isBoss ? BOSSES : ENEMIES;
+  const pick = pool[(stage - 1) % pool.length];
+  return {
+    hp,
+    isBoss,
+    sealedSlot: isBoss ? state.sealedSlot : null,
+    emoji: pick.emoji,
+    name: isBoss ? `[보스] ${pick.name}` : pick.name,
+  };
+}
+
+function sellPrice(card) {
+  const def = CARDS[card.id];
+  return CONFIG.sellPrices[def.rarity] * card.lv;
+}
+
+function nextSlotCost(state) {
+  const bought = state.row.length - CONFIG.startSlots;
+  if (bought < 0 || bought >= CONFIG.slotCosts.length) return null;
+  return CONFIG.slotCosts[bought];
+}
+
+function multFactor(card) {
+  const def = CARDS[card.id];
+  return 1 + (def.m1 - 1) * card.lv;
+}
+
+function isSkullActive(row, idx, sealedSlot) {
+  if (idx === sealedSlot) return false;
+  const leftEmpty = idx === 0 || row[idx - 1] === null;
+  const rightEmpty = idx === row.length - 1 || row[idx + 1] === null;
+  return leftEmpty && rightEmpty;
+}
+
+function atkBaseValue(card, row, idx, ctx, amp) {
+  const def = CARDS[card.id];
+  const lvMult = Math.pow(2, card.lv - 1);
+  if (card.id === 'sword' || card.id === 'dragon') {
+    return def.base * lvMult;
+  }
+  if (card.id === 'hammer') {
+    const base = idx === 0 ? def.base + 16 : def.base;
+    return base * lvMult;
+  }
+  if (card.id === 'bow') {
+    let leftAtkCount = 0;
+    for (let j = 0; j < idx; j++) {
+      if (j === ctx.sealedSlot) continue;
+      const lc = row[j];
+      if (lc && CARDS[lc.id].tag === 'atk') leftAtkCount++;
+    }
+    return (def.base + leftAtkCount * 2) * lvMult;
+  }
+  if (card.id === 'sprout') {
+    return (def.base + (card.bonus || 0)) * lvMult;
+  }
+  if (card.id === 'tree') {
+    return (card.val != null ? card.val : def.base) * lvMult;
+  }
+  if (card.id === 'volcano') {
+    return def.base * ctx.stage * lvMult;
+  }
+  if (card.id === 'mirror') {
+    let best = 0;
+    for (let j = 0; j < row.length; j++) {
+      if (j === idx || j === ctx.sealedSlot) continue;
+      const oc = row[j];
+      if (!oc || oc.id === 'mirror' || CARDS[oc.id].tag !== 'atk') continue;
+      const val = atkBaseValue(oc, row, j, ctx, amp) * (amp ? amp[j] : 1);
+      if (val > best) best = val;
+    }
+    return best * lvMult;
+  }
+  return 0;
+}
+
+function cardValue(card, row, idx, ctx) {
+  if (!card) return 0;
+  const amp = computeAmps(row, ctx.sealedSlot);
+  const def = CARDS[card.id];
+  if (def.tag === 'atk') {
+    return atkBaseValue(card, row, idx, ctx, amp);
+  }
+  if (def.tag === 'mult') {
+    if (card.id === 'skull' && !isSkullActive(row, idx, ctx.sealedSlot)) {
+      return 1;
+    }
+    return multFactor(card);
+  }
+  if (card.id === 'piggy') {
+    return def.gold * card.lv;
+  }
+  if (card.id === 'fire') {
+    return 1 + card.lv;
+  }
+  return card.lv;
+}
+
+function computeAmps(row, sealedSlot) {
+  const amp = Array(row.length).fill(1);
+  for (let i = 0; i < row.length; i++) {
+    if (i === sealedSlot) continue;
+    const c = row[i];
+    if (!c || c.id !== 'fire') continue;
+    if (i + 1 < row.length && row[i + 1] !== null) {
+      const factor = (1 + c.lv) * amp[i];
+      amp[i + 1] *= factor;
+    }
+  }
+  return amp;
+}
+
+function computeDamage(row, ctx = { stage: 1, sealedSlot: null }, opts = { recordEvents: true }) {
+  const sealedSlot = ctx.sealedSlot != null ? ctx.sealedSlot : null;
+  const recordEvents = opts ? opts.recordEvents !== false : true;
+  const amp = computeAmps(row, sealedSlot);
+  let D = 0;
+  let piggyGold = 0;
+  const events = [];
+  let fireCount = 0;
+  let capped = false;
+
+  function fire(i) {
+    if (capped) return;
+    if (i < 0 || i >= row.length) return;
+    if (i === sealedSlot) return;
+    const c = row[i];
+    if (!c) return;
+    fireCount++;
+    if (fireCount > CONFIG.maxFires) {
+      capped = true;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'skip',
+          before: D,
+          after: D,
+          delta: 0,
+          text: '⚡최대 연쇄',
+        });
+      }
+      return;
+    }
+    const def = CARDS[c.id];
+    const k = amp[i];
+
+    if (def.tag === 'atk') {
+      const add = atkBaseValue(c, row, i, ctx, amp) * k;
+      const before = D;
+      D += add;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'atk',
+          before,
+          after: D,
+          delta: add,
+          text: `${def.emoji}${def.name} +${formatNum(Math.floor(add))}`,
+        });
+      }
+      return;
+    }
+
+    if (def.tag === 'mult') {
+      if (c.id === 'skull' && !isSkullActive(row, i, sealedSlot)) {
+        if (recordEvents) {
+          events.push({
+            slot: i,
+            kind: 'skip',
+            before: D,
+            after: D,
+            delta: 1,
+            text: `${def.emoji}외톨이 실패`,
+          });
+        }
+        return;
+      }
+      const m = multFactor(c) * k;
+      const before = D;
+      D *= m;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'mult',
+          before,
+          after: D,
+          delta: m,
+          text: `${def.emoji}${def.name} ×${Number(m.toFixed(2))}`,
+        });
+      }
+      return;
+    }
+
+    if (c.id === 'twin') {
+      const leftIdx = i - 1;
+      if (leftIdx < 0 || leftIdx === sealedSlot || !row[leftIdx]) {
+        if (recordEvents) {
+          events.push({ slot: i, kind: 'skip', before: D, after: D, delta: 0, text: `${def.emoji}대상 없음` });
+        }
+        return;
+      }
+      if (row[leftIdx].id === 'fire' || CARDS[row[leftIdx].id].tag === 'trigger') {
+        if (recordEvents) {
+          events.push({ slot: i, kind: 'skip', before: D, after: D, delta: 0, text: `${def.emoji}효과 없음` });
+        }
+        return;
+      }
+      const reps = c.lv;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'trigger',
+          before: D,
+          after: D,
+          delta: reps,
+          text: `${def.emoji}쌍둥이 ×${reps}회`,
+        });
+      }
+      for (let r = 0; r < reps && !capped; r++) {
+        fire(leftIdx);
+      }
+      return;
+    }
+
+    if (c.id === 'rewind') {
+      const reps = c.lv;
+      const leftMults = [];
+      for (let j = 0; j < i; j++) {
+        if (j === sealedSlot) continue;
+        const lc = row[j];
+        if (lc && CARDS[lc.id].tag === 'mult') leftMults.push(j);
+      }
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'trigger',
+          before: D,
+          after: D,
+          delta: reps,
+          text: leftMults.length ? `${def.emoji}되감기 ×${reps}회` : `${def.emoji}대상 없음`,
+        });
+      }
+      for (let r = 0; r < reps && !capped; r++) {
+        for (const mj of leftMults) {
+          if (capped) break;
+          fire(mj);
+        }
+      }
+      return;
+    }
+
+    if (c.id === 'fire') {
+      const factor = (1 + c.lv) * k;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'amp',
+          before: D,
+          after: D,
+          delta: factor,
+          text: `${def.emoji}오른쪽 ×${factor}`,
+        });
+      }
+      return;
+    }
+
+    if (c.id === 'piggy') {
+      const g = def.gold * c.lv * k;
+      piggyGold += g;
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'util',
+          before: D,
+          after: D,
+          delta: g,
+          text: `${def.emoji}승리 시 +${g}G`,
+        });
+      }
+      return;
+    }
+
+    if (c.id === 'clover') {
+      if (recordEvents) {
+        events.push({
+          slot: i,
+          kind: 'util',
+          before: D,
+          after: D,
+          delta: c.lv,
+          text: `${def.emoji}팩 +${c.lv}장`,
+        });
+      }
+    }
+  }
+
+  for (let i = 0; i < row.length && !capped; i++) {
+    fire(i);
+  }
+
+  return { total: D, piggyGold, amp, events };
+}
+
+function packCountFor(state) {
+  let bonus = 0;
+  for (const c of state.row) {
+    if (c && c.id === 'clover') bonus += c.lv;
+  }
+  return Math.min(CONFIG.maxPackSize, CONFIG.packSize + bonus);
+}
+
+function buyPack(state) {
+  if (state.over) throw new Error('게임이 종료되었습니다.');
+  if (state.pack) throw new Error('이미 열린 팩을 먼저 정리하세요.');
+  if (state.gold < CONFIG.packCost) throw new Error('골드가 부족합니다.');
+
+  const next = cloneState(state);
+  next.gold -= CONFIG.packCost;
+
+  const count = packCountFor(next);
+  const epicProb = Math.min(
+    CONFIG.rarityProbs.epicMax,
+    CONFIG.rarityProbs.epicBase + (next.stage - 1) * CONFIG.rarityProbs.epicPerStage
+  );
+  const rareProb = CONFIG.rarityProbs.R;
+
+  const pack = [];
+  for (let i = 0; i < count; i++) {
+    const r1 = nextRand(next.rng);
+    next.rng = r1.rng;
+    let rarity = 'C';
+    if (r1.val < epicProb) rarity = 'E';
+    else if (r1.val < epicProb + rareProb) rarity = 'R';
+
+    const pool = RARITY_POOLS[rarity];
+    const r2 = nextRand(next.rng);
+    next.rng = r2.rng;
+    const id = pool[Math.floor(r2.val * pool.length)];
+    pack.push(makeCard(id, 1));
+  }
+  next.pack = pack;
+  return next;
+}
+
+function getZoneArray(state, loc) {
+  if (!loc) throw new Error('위치가 없습니다.');
+  if (loc.zone === 'row') return state.row;
+  if (loc.zone === 'bench') return state.bench;
+  throw new Error(`잘못된 구역: ${loc.zone}`);
+}
+
+function mergeCards(target, incoming) {
+  const nextLv = Math.max(target.lv, incoming.lv) + 1;
+  if (nextLv > CONFIG.maxLevel) {
+    throw new Error('최대 레벨(Lv4)입니다.');
+  }
+  const merged = { id: target.id, lv: nextLv };
+  if (target.id === 'sprout') {
+    merged.bonus = Math.max(target.bonus || 0, incoming.bonus || 0);
+  }
+  if (target.id === 'tree') {
+    merged.val = Math.max(target.val != null ? target.val : CARDS.tree.base, incoming.val != null ? incoming.val : CARDS.tree.base);
+  }
+  return merged;
+}
+
+function pickFromPack(state, packIdx, dest) {
+  if (!state.pack) throw new Error('열린 팩이 없습니다.');
+  if (packIdx < 0 || packIdx >= state.pack.length) throw new Error('잘못된 팩 카드 번호입니다.');
+  const arr = getZoneArray(state, dest);
+  if (dest.idx < 0 || dest.idx >= arr.length) throw new Error('잘못된 칸 번호입니다.');
+
+  const next = cloneState(state);
+  const nextArr = getZoneArray(next, dest);
+  const chosen = next.pack[packIdx];
+  const existing = nextArr[dest.idx];
+
+  if (!existing) {
+    nextArr[dest.idx] = chosen;
+  } else if (existing.id === chosen.id) {
+    nextArr[dest.idx] = mergeCards(existing, chosen);
+  } else {
+    next.gold += sellPrice(existing);
+    nextArr[dest.idx] = chosen;
+  }
+
+  next.gold += CONFIG.packPickRefund;
+  next.pack = null;
+  return next;
+}
+
+function skipPack(state) {
+  if (!state.pack) throw new Error('열린 팩이 없습니다.');
+  const next = cloneState(state);
+  next.gold += CONFIG.packSkipRefund;
+  next.pack = null;
+  return next;
+}
+
+function moveCard(state, from, to) {
+  if (from.zone === to.zone && from.idx === to.idx) return cloneState(state);
+  const srcArrCheck = getZoneArray(state, from);
+  const dstArrCheck = getZoneArray(state, to);
+  if (from.idx < 0 || from.idx >= srcArrCheck.length) throw new Error('출발 칸 범위 오류');
+  if (to.idx < 0 || to.idx >= dstArrCheck.length) throw new Error('도착 칸 범위 오류');
+  if (!srcArrCheck[from.idx]) throw new Error('빈 칸은 옮길 수 없습니다.');
+
+  const next = cloneState(state);
+  const srcArr = getZoneArray(next, from);
+  const dstArr = getZoneArray(next, to);
+  const srcCard = srcArr[from.idx];
+  const dstCard = dstArr[to.idx];
+
+  if (!dstCard) {
+    dstArr[to.idx] = srcCard;
+    srcArr[from.idx] = null;
+  } else if (dstCard.id === srcCard.id) {
+    dstArr[to.idx] = mergeCards(dstCard, srcCard);
+    srcArr[from.idx] = null;
+  } else {
+    dstArr[to.idx] = srcCard;
+    srcArr[from.idx] = dstCard;
+  }
+  return next;
+}
+
+function sellCard(state, loc) {
+  const arrCheck = getZoneArray(state, loc);
+  if (loc.idx < 0 || loc.idx >= arrCheck.length || !arrCheck[loc.idx]) {
+    throw new Error('팔 카드가 없습니다.');
+  }
+  const next = cloneState(state);
+  const arr = getZoneArray(next, loc);
+  next.gold += sellPrice(arr[loc.idx]);
+  arr[loc.idx] = null;
+  return next;
+}
+
+function buySlot(state) {
+  const cost = nextSlotCost(state);
+  if (cost === null) throw new Error('이미 최대 칸(10칸)입니다.');
+  if (state.gold < cost) throw new Error('골드가 부족합니다.');
+  const next = cloneState(state);
+  next.gold -= cost;
+  next.row.push(null);
+  return next;
+}
+
+function applyGrowth(row) {
+  for (const c of row) {
+    if (!c) continue;
+    if (c.id === 'sprout') {
+      c.bonus = (c.bonus || 0) + 2;
+    } else if (c.id === 'tree') {
+      c.val = Math.floor((c.val != null ? c.val : CARDS.tree.base) * 1.5);
+    }
+  }
+}
+
+function fight(state) {
+  if (state.over) throw new Error('게임이 종료되었습니다.');
+  if (state.pack) throw new Error('열린 팩을 먼저 정리하세요.');
+
+  const enemy = enemyFor(state);
+  const calc = computeDamage(state.row, { stage: state.stage, sealedSlot: enemy.sealedSlot });
+  const damage = Math.floor(calc.total);
+  const win = damage >= enemy.hp;
+
+  const next = cloneState(state);
+  let goldGain = 0;
+  if (win) {
+    goldGain = CONFIG.winBaseGold + Math.min(state.stage, CONFIG.maxStageGold) + calc.piggyGold;
+    next.gold += goldGain;
+  } else {
+    goldGain = CONFIG.loseGold;
+    next.gold += goldGain;
+    next.hearts = Math.max(0, next.hearts - 1);
+  }
+
+  applyGrowth(next.row);
+
+  if (next.hearts <= 0) {
+    next.over = true;
+    next.sealedSlot = null;
+  } else {
+    next.stage += 1;
+    if (next.stage % CONFIG.bossEvery === 0) {
+      const picked = pickBossSealedSlot(next.row, next.rng);
+      next.sealedSlot = picked.slot;
+      next.rng = picked.rng;
+    } else {
+      next.sealedSlot = null;
+    }
+  }
+
+  return {
+    state: next,
+    result: {
+      stage: state.stage,
+      damage,
+      hp: enemy.hp,
+      win,
+      gold: goldGain,
+      events: calc.events,
+      enemy,
+    },
+  };
+}
+
+function isGameOver(state) {
+  return Boolean(state.over || state.hearts <= 0);
+}
+
+function formatNum(n) {
+  const num = Math.floor(Number(n) || 0);
+  if (num < 10000) return num.toLocaleString('en-US');
+  if (num >= 1e15) return num.toExponential(2).replace('+', '');
+  const units = [
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+  ];
+  for (const [div, suffix] of units) {
+    if (num >= div) {
+      const v = num / div;
+      return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.0+$|(\.[0-9]*?)0+$/, '$1') + suffix;
+    }
+  }
+  return String(num);
+}
+
+var Engine = {
+  CONFIG,
+  CARDS,
+  RARITY_POOLS,
+  makeCard,
+  newRun,
+  enemyFor,
+  sellPrice,
+  nextSlotCost,
+  packCountFor,
+  cardValue,
+  computeAmps,
+  computeDamage,
+  mergeCards,
+  buyPack,
+  pickFromPack,
+  skipPack,
+  moveCard,
+  sellCard,
+  buySlot,
+  fight,
+  isGameOver,
+  formatNum,
+};
+if (typeof globalThis !== 'undefined') globalThis.Engine = Engine;
+</script>
+
+<script>
+(() => {
+  const E = window.Engine;
+  const SAVE_KEY = 'pack_hero_v1';
+  const META_KEY = 'pack_hero_v1_meta';
+
+  let state = null;
+  let meta = { bestStage: 1, discovered: ['sword'] };
+  let selectedLoc = null; // { zone:'row'|'bench', idx }
+  let selectedPackIdx = null;
+  let pendingReplace = null; // { zone:'row'|'bench', idx }
+  let renderedPackRef = null;
+  let packFlipped = [];
+  let isAnimating = false;
+  let resetArmed = false;
+  let resetTimer = null;
+  let uiMessage = '';
+  let soundOn = true;
+  let speedMult = 1; // 1, 2, 0(즉시)
+  let audioCtx = null;
+  let noiseBuf = null;
+  const firingTimers = new Map();
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function unlockAudio() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const b = ctx.createBuffer(1, 1, 22050);
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (_) {}
+  }
+  window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+  window.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
+
+  function getNoiseBuffer(ctx) {
+    if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
+    const len = Math.floor(ctx.sampleRate * 0.5);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    noiseBuf = buf;
+    return buf;
+  }
+
+  function playToneEx(freqStart, freqEnd, dur = 0.09, type = 'triangle', gainVal = 0.08, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(30, freqStart), t0);
+      if (freqEnd && freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t0 + dur);
+      }
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gainVal, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
+    } catch (_) {}
+  }
+
+  function playNoise(dur = 0.09, filterFreq = 1200, gainVal = 0.07, q = 1.4, filterType = 'bandpass', delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const t0 = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+      const flt = ctx.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.setValueAtTime(filterFreq, t0);
+      flt.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gainVal, t0);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(ctx.destination);
+      src.start(t0);
+      src.stop(t0 + dur + 0.01);
+    } catch (_) {}
+  }
+
+  function playTone(freq, dur = 0.08, type = 'triangle', gainVal = 0.07) {
+    playToneEx(freq, freq, dur, type, gainVal, 0);
+  }
+
+  function sfxPackOpen() {
+    playNoise(0.14, 1800, 0.09, 1.8, 'bandpass', 0);
+    playToneEx(190, 420, 0.11, 'triangle', 0.08, 0.03);
+  }
+
+  function sfxFlip(rarity) {
+    if (rarity === 'E') {
+      playToneEx(160, 80, 0.14, 'sine', 0.14, 0);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        playToneEx(f, f, 0.18, 'triangle', 0.11, idx * 0.07);
+      });
+    } else if (rarity === 'R') {
+      playToneEx(523.25, 523.25, 0.11, 'triangle', 0.09, 0);
+      playToneEx(783.99, 783.99, 0.16, 'sine', 0.1, 0.07);
+    } else {
+      playNoise(0.035, 2200, 0.05, 1.2, 'highpass', 0);
+      playToneEx(440, 390, 0.06, 'sine', 0.06, 0);
+    }
+  }
+
+  function sfxPlace() {
+    playToneEx(280, 140, 0.07, 'triangle', 0.09, 0);
+  }
+
+  function sfxCoin() {
+    playToneEx(987.77, 987.77, 0.07, 'sine', 0.08, 0);
+    playToneEx(1318.51, 1318.51, 0.13, 'sine', 0.09, 0.06);
+  }
+
+  function sfxLevelUp() {
+    [659.25, 830.61, 987.77, 1318.51].forEach((f, idx) => {
+      playToneEx(f, f, 0.14, 'triangle', 0.09, idx * 0.055);
+    });
+  }
+
+  function sfxError() {
+    playToneEx(170, 130, 0.12, 'sawtooth', 0.07, 0);
+  }
+
+  function sfxHit(step) {
+    const semi = Math.pow(2, Math.min(18, step) / 12);
+    playToneEx(220 * semi, 110 * semi, 0.08, 'triangle', 0.09, 0);
+    playNoise(0.045, 950 * semi, 0.06, 1.1, 'bandpass', 0);
+  }
+
+  function sfxMult(step, factor = 2) {
+    const semi = Math.pow(2, Math.min(18, step) / 12);
+    const boost = Math.min(1.4, 0.9 + factor * 0.1);
+    playToneEx(130, 95, 0.12, 'sawtooth', 0.07 * boost, 0);
+    playToneEx(480 * semi, 660 * semi, 0.14, 'square', 0.07 * boost, 0);
+  }
+
+  function sfxTrigger() {
+    playToneEx(320, 780, 0.11, 'sine', 0.08, 0);
+  }
+
+  function sfxWin() {
+    playNoise(0.18, 600, 0.11, 0.8, 'lowpass', 0);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      playToneEx(f, f, 0.22, 'triangle', 0.1, idx * 0.075);
+    });
+  }
+
+  function sfxLose() {
+    playToneEx(311.13, 277.18, 0.18, 'sawtooth', 0.09, 0);
+    playToneEx(233.08, 174.61, 0.28, 'sawtooth', 0.09, 0.16);
+  }
+
+  function loadMeta() {
+    try {
+      const raw = localStorage.getItem(META_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.bestStage === 'number') meta.bestStage = parsed.bestStage;
+        if (parsed && Array.isArray(parsed.discovered)) meta.discovered = parsed.discovered;
+      }
+    } catch (_) {}
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      localStorage.setItem(META_KEY, JSON.stringify(meta));
+    } catch (_) {}
+  }
+
+  function loadState() {
+    loadMeta();
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.row) && Array.isArray(parsed.bench)) {
+          state = parsed;
+          recordDiscoveredFromState();
+          return;
+        }
+      }
+    } catch (_) {}
+    state = E.newRun(Date.now() & 0xfffffff);
+    saveState();
+  }
+
+  function recordDiscovered(id) {
+    if (id && !meta.discovered.includes(id)) meta.discovered.push(id);
+  }
+
+  function recordDiscoveredFromState() {
+    for (const c of state.row) if (c) recordDiscovered(c.id);
+    for (const c of state.bench) if (c) recordDiscovered(c.id);
+    if (state.stage > meta.bestStage) meta.bestStage = state.stage;
+  }
+
+  function playTone(freq, dur = 0.08, type = 'triangle', gainVal = 0.07) {
+    playToneEx(freq, freq, dur, type, gainVal, 0);
+  }
+
+  function spawnShockwave(targetEl, color = '#fbbf24') {
+    if (!targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    const ring = document.createElement('div');
+    ring.className = 'shockwave';
+    ring.style.borderColor = color;
+    ring.style.left = `${rect.left + rect.width / 2}px`;
+    ring.style.top = `${rect.top + rect.height / 2}px`;
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), 480);
+  }
+
+  function spawnProjectile(slotIdx, emoji = '⚡') {
+    const src = document.querySelector(`.slot[data-zone="row"][data-idx="${slotIdx}"]`);
+    const dst = document.getElementById('enemyEmoji');
+    if (!src || !dst) return;
+    const sr = src.getBoundingClientRect();
+    const dr = dst.getBoundingClientRect();
+    if (!sr.width || !dr.width) return;
+    const sx = sr.left + sr.width / 2 - 11;
+    const sy = sr.top + sr.height / 2 - 11;
+    const dx = dr.left + dr.width / 2 - (sr.left + sr.width / 2);
+    const dy = dr.top + dr.height / 2 - (sr.top + sr.height / 2);
+    const p = document.createElement('div');
+    p.className = 'proj';
+    p.textContent = emoji;
+    p.style.left = `${sx}px`;
+    p.style.top = `${sy}px`;
+    p.style.transform = 'translate(0, 0) scale(0.9)';
+    document.body.appendChild(p);
+    requestAnimationFrame(() => {
+      p.style.transform = `translate(${dx}px, ${dy}px) scale(1.25)`;
+      p.style.opacity = '0.2';
+    });
+    setTimeout(() => p.remove(), 240);
+  }
+
+  function screenFlash(kind = 'epic') {
+    const f = document.createElement('div');
+    f.className = `screen-flash ${kind}`;
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 500);
+  }
+
+  function shakeSlot(zone, idx) {
+    const el = document.querySelector(`.slot[data-zone="${zone}"][data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.remove('err-shake');
+    void el.offsetWidth;
+    el.classList.add('err-shake');
+    setTimeout(() => el.classList.remove('err-shake'), 300);
+  }
+
+  function burstParticles(emoji, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'particle';
+      el.textContent = emoji;
+      el.style.left = (35 + Math.random() * 30) + 'vw';
+      el.style.top = (30 + Math.random() * 20) + 'vh';
+      el.style.setProperty('--dx', ((Math.random() - 0.5) * 180) + 'px');
+      el.style.setProperty('--dy', ((Math.random() - 0.7) * 180) + 'px');
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 850);
+    }
+  }
+
+  function vibrate(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
+  }
+
+  function badgeFor(card, row, idx, ctx, amp) {
+    const def = E.CARDS[card.id];
+    if (def.tag === 'atk') {
+      const v = E.cardValue(card, row, idx, ctx);
+      return { text: `+${E.formatNum(Math.floor(v * (amp ? amp[idx] : 1)))}`, cls: 'atk' };
+    }
+    if (def.tag === 'mult') {
+      if (card.id === 'skull' && !E.isSkullActive(row, idx, ctx.sealedSlot)) {
+        return { text: '비활성', cls: 'util' };
+      }
+      const m = E.cardValue(card, row, idx, ctx) * (amp ? amp[idx] : 1);
+      return { text: `×${Number(m.toFixed(2))}`, cls: 'mult' };
+    }
+    if (card.id === 'fire') return { text: `×${(1 + card.lv) * (amp ? amp[idx] : 1)}부여`, cls: 'util' };
+    if (card.id === 'twin') return { text: `×${card.lv}회`, cls: 'util' };
+    if (card.id === 'rewind') return { text: `×${card.lv}회`, cls: 'util' };
+    if (card.id === 'piggy') return { text: `+${2 * card.lv * (amp ? amp[idx] : 1)}G`, cls: 'util' };
+    if (card.id === 'clover') return { text: `팩+${card.lv}`, cls: 'util' };
+    return { text: '', cls: '' };
+  }
+
+  function renderSlot(container, zone, idx, card, isLocked, enemy, amps) {
+    const div = document.createElement('div');
+    div.className = 'slot';
+    div.dataset.zone = zone;
+    div.dataset.idx = idx;
+
+    if (isLocked) {
+      div.classList.add('locked');
+      const cost = E.CONFIG.slotCosts[idx - E.CONFIG.startSlots];
+      div.innerHTML = `<div style="font-size:18px;">🔒</div><div style="font-size:10px;margin-top:2px;">${cost}G</div>`;
+      container.appendChild(div);
+      return div;
+    }
+
+    const num = document.createElement('span');
+    num.className = 'slot-num';
+    num.textContent = zone === 'row' ? `${idx + 1}` : `B${idx + 1}`;
+    div.appendChild(num);
+
+    const isSealed = zone === 'row' && enemy.sealedSlot === idx;
+    if (isSealed) div.classList.add('sealed');
+
+    const isSel = selectedLoc && selectedLoc.zone === zone && selectedLoc.idx === idx;
+    if (isSel) div.classList.add('selected');
+
+    // 배치 가능한 대상 하이라이트
+    if (pendingReplace && pendingReplace.zone === zone && pendingReplace.idx === idx) {
+      div.classList.add('target-replace');
+    } else if (selectedPackIdx !== null && packFlipped[selectedPackIdx]) {
+      const pc = state.pack[selectedPackIdx];
+      if (!card) div.classList.add('target-ok');
+      else if (card.id === pc.id && card.lv < E.CONFIG.maxLevel) div.classList.add('target-merge');
+    } else if (selectedLoc && !(selectedLoc.zone === zone && selectedLoc.idx === idx)) {
+      const sc = selectedLoc.zone === 'row' ? state.row[selectedLoc.idx] : state.bench[selectedLoc.idx];
+      if (!card) div.classList.add('target-ok');
+      else if (sc && card.id === sc.id && Math.max(card.lv, sc.lv) + 1 <= E.CONFIG.maxLevel) div.classList.add('target-merge');
+    }
+
+    if (card) {
+      const def = E.CARDS[card.id];
+      div.classList.add('filled', `rarity-${def.rarity}`);
+      const stars = '★'.repeat(card.lv);
+      const badge = badgeFor(
+        card,
+        zone === 'row' ? state.row : [card],
+        zone === 'row' ? idx : -1,
+        { stage: state.stage, sealedSlot: enemy.sealedSlot },
+        zone === 'row' ? amps : null
+      );
+      div.innerHTML += `
+        <span class="card-stars">${stars}</span>
+        <div class="card-emoji">${def.emoji}</div>
+        <div class="card-name">${def.name}</div>
+        <div class="card-badge ${badge.cls}">${badge.text}</div>
+      `;
+      if (zone === 'row' && !isSealed && amps && amps[idx] > 1 && (def.tag === 'atk' || def.tag === 'mult' || card.id === 'piggy')) {
+        const chip = document.createElement('span');
+        chip.className = 'amp-chip';
+        chip.textContent = `🔥×${amps[idx]}`;
+        div.appendChild(chip);
+      }
+    } else {
+      div.innerHTML += `<div style="font-size:11px;color:#516088;">빈 칸</div>`;
+    }
+
+    div.addEventListener('click', () => onSlotClick(zone, idx));
+    container.appendChild(div);
+    return div;
+  }
+
+  function renderPack() {
+    const overlay = document.getElementById('packOverlay');
+    const cardsEl = document.getElementById('packCards');
+    if (!state.pack) {
+      overlay.classList.remove('open');
+      selectedPackIdx = null;
+      pendingReplace = null;
+      renderedPackRef = null;
+      packFlipped = [];
+      return;
+    }
+    overlay.classList.add('open');
+    if (packFlipped.length !== state.pack.length) {
+      packFlipped = state.pack.map(() => false);
+    }
+
+    if (renderedPackRef === state.pack && cardsEl.children.length === state.pack.length) {
+      Array.from(cardsEl.children).forEach((wrap, idx) => {
+        wrap.classList.toggle('flipped', Boolean(packFlipped[idx]));
+        wrap.classList.toggle('chosen', selectedPackIdx === idx);
+      });
+      return;
+    }
+
+    renderedPackRef = state.pack;
+    cardsEl.innerHTML = '';
+    state.pack.forEach((c, idx) => {
+      const def = E.CARDS[c.id];
+      const wrap = document.createElement('div');
+      wrap.className = `pack-card-wrap rarity-${def.rarity}`;
+      if (def.rarity === 'E') wrap.classList.add('slow-e');
+      if (packFlipped[idx]) wrap.classList.add('flipped');
+      if (selectedPackIdx === idx) wrap.classList.add('chosen');
+
+      wrap.innerHTML = `
+        <div class="pack-card-inner">
+          <div class="pack-face pack-back">🎴</div>
+          <div class="pack-face pack-front">
+            <div style="font-size:24px;line-height:1;">${def.emoji}</div>
+            <div style="font-size:11px;font-weight:800;margin-top:3px;">${def.name}</div>
+            <div style="font-size:10px;color:#9aa7c7;">${def.rarity} · 팔기 ${E.sellPrice(c)}G</div>
+          </div>
+        </div>
+      `;
+      wrap.addEventListener('click', () => onPackCardClick(idx));
+      cardsEl.appendChild(wrap);
+    });
+  }
+
+  function renderDetail() {
+    const dt = document.getElementById('detailText');
+    const btnSell = document.getElementById('btnSell');
+    let card = null;
+    let canSell = false;
+
+    if (uiMessage) {
+      dt.className = 'detail-text';
+      dt.innerHTML = uiMessage;
+      btnSell.style.display = 'none';
+      return;
+    }
+
+    if (selectedPackIdx !== null && state.pack && packFlipped[selectedPackIdx]) {
+      card = state.pack[selectedPackIdx];
+    } else if (selectedLoc) {
+      card = selectedLoc.zone === 'row' ? state.row[selectedLoc.idx] : state.bench[selectedLoc.idx];
+      canSell = Boolean(card) && !state.pack && !isAnimating;
+    }
+
+    if (!card) {
+      dt.className = 'detail-text detail-muted';
+      dt.textContent = state.pack
+        ? '카드를 뒤집어 고르고 배치하세요. 팩 선택 해제 후 줄 카드를 탭하면 설명을 볼 수 있습니다.'
+        : '카드를 탭하면 설명이 나옵니다. 두 번째 탭으로 옮기거나 합칩니다.';
+      btnSell.style.display = 'none';
+      return;
+    }
+    const def = E.CARDS[card.id];
+    dt.className = 'detail-text';
+    dt.innerHTML = `<b>${def.emoji} ${def.name} Lv${card.lv}</b> (${def.rarity})<br><span style="color:#b8c4e0;">${def.desc}</span>`;
+    if (canSell) {
+      btnSell.style.display = 'inline-block';
+      btnSell.textContent = `팔기 +${E.sellPrice(card)}G`;
+    } else {
+      btnSell.style.display = 'none';
+    }
+  }
+
+  function render() {
+    const enemy = E.enemyFor(state);
+    const preview = E.computeDamage(state.row, { stage: state.stage, sealedSlot: enemy.sealedSlot });
+    const dmg = Math.floor(preview.total);
+    const canWin = dmg >= enemy.hp;
+
+    document.getElementById('uiHearts').textContent = `❤️ ×${state.hearts}`;
+    document.getElementById('uiGold').textContent = `💰 ${E.formatNum(state.gold)}G`;
+    const stEl = document.getElementById('uiStage');
+    stEl.textContent = enemy.isBoss ? `👹 단계 ${state.stage}` : `단계 ${state.stage}`;
+    stEl.classList.toggle('boss', enemy.isBoss);
+    document.getElementById('uiBest').textContent = `🏆 ${meta.bestStage}`;
+    document.getElementById('uiSeed').textContent = state.seed;
+
+    const eBox = document.getElementById('enemyBox');
+    eBox.classList.toggle('boss', enemy.isBoss);
+    document.getElementById('enemyTag').textContent = enemy.isBoss ? '⚠️ 보스전' : '일반 몬스터';
+    document.getElementById('enemyStageInfo').textContent = `${state.stage}단계`;
+    document.getElementById('enemyEmoji').textContent = enemy.emoji;
+    document.getElementById('enemyName').textContent = enemy.name;
+    document.getElementById('enemyHp').textContent = E.formatNum(enemy.hp);
+
+    const warn = document.getElementById('bossWarn');
+    if (enemy.isBoss && enemy.sealedSlot !== null) {
+      warn.style.display = 'inline-block';
+      warn.textContent = `🔒 ${enemy.sealedSlot + 1}번 칸 봉인 (이번 전투 발동 안 됨)`;
+    } else {
+      warn.style.display = 'none';
+    }
+
+    const fb = document.getElementById('forecastBar');
+    fb.classList.toggle('ok', canWin);
+    fb.classList.toggle('no', !canWin);
+    document.getElementById('forecastText').textContent =
+      `예상 피해 ${E.formatNum(dmg)} / 적 체력 ${E.formatNum(enemy.hp)} ${canWin ? '✅' : '❌'}`;
+    document.getElementById('piggyPreview').textContent =
+      preview.piggyGold > 0 ? `🐷승리 시 +${preview.piggyGold}G` : '';
+
+    document.getElementById('slotCountText').textContent = `${state.row.length} / ${E.CONFIG.maxSlots}칸`;
+
+    const rowGrid = document.getElementById('rowGrid');
+    rowGrid.innerHTML = '';
+    for (let i = 0; i < E.CONFIG.maxSlots; i++) {
+      const locked = i >= state.row.length;
+      renderSlot(rowGrid, 'row', i, locked ? null : state.row[i], locked, enemy, preview.amp);
+    }
+
+    const benchGrid = document.getElementById('benchGrid');
+    benchGrid.innerHTML = '';
+    for (let i = 0; i < E.CONFIG.benchSlots; i++) {
+      renderSlot(benchGrid, 'bench', i, state.bench[i], false, enemy, null);
+    }
+
+    renderPack();
+    renderDetail();
+
+    const btnPack = document.getElementById('btnBuyPack');
+    const btnSlot = document.getElementById('btnBuySlot');
+    const btnFight = document.getElementById('btnFight');
+    const sCost = E.nextSlotCost(state);
+    btnPack.disabled = isAnimating || state.over || Boolean(state.pack) || state.gold < E.CONFIG.packCost;
+    btnSlot.textContent = sCost === null ? '칸 최대' : `칸 +1 (${sCost}G)`;
+    btnSlot.disabled = isAnimating || state.over || Boolean(state.pack) || sCost === null || state.gold < sCost;
+    btnFight.disabled = isAnimating || state.over || Boolean(state.pack);
+    document.getElementById('btnCodex').disabled = isAnimating;
+    document.getElementById('btnReset').disabled = isAnimating;
+
+    if (state.over && !isAnimating) {
+      openGameOverModal();
+    }
+  }
+
+  function onPackCardClick(idx) {
+    if (isAnimating || !state.pack) return;
+    uiMessage = '';
+    pendingReplace = null;
+    selectedLoc = null;
+    if (!packFlipped[idx]) {
+      packFlipped[idx] = true;
+      const c = state.pack[idx];
+      recordDiscovered(c.id);
+      saveState();
+      const rar = E.CARDS[c.id].rarity;
+      sfxFlip(rar);
+      if (rar === 'E') {
+        screenFlash('epic');
+        document.body.classList.add('shake');
+        setTimeout(() => document.body.classList.remove('shake'), 480);
+        burstParticles('✨', 18);
+        vibrate(40);
+      } else if (rar === 'R') {
+        burstParticles('💎', 5);
+      }
+      selectedPackIdx = idx;
+      render();
+      return;
+    }
+    selectedPackIdx = selectedPackIdx === idx ? null : idx;
+    render();
+  }
+
+  function onSlotClick(zone, idx) {
+    if (isAnimating || state.over) return;
+    if (zone === 'row' && idx >= state.row.length) return;
+    uiMessage = '';
+
+    // 팩 배치 모드
+    if (state.pack) {
+      const clickedCard = zone === 'row' ? state.row[idx] : state.bench[idx];
+      if (selectedPackIdx === null || !packFlipped[selectedPackIdx]) {
+        // 팩 카드 미선택 상태에서는 보드/보관함 카드 설명 조회 허용
+        pendingReplace = null;
+        if (clickedCard) {
+          selectedLoc = (selectedLoc && selectedLoc.zone === zone && selectedLoc.idx === idx) ? null : { zone, idx };
+          playTone(320, 0.05);
+        } else {
+          selectedLoc = null;
+        }
+        render();
+        return;
+      }
+
+      const dest = { zone, idx };
+      const chosen = state.pack[selectedPackIdx];
+      const willMerge = clickedCard && clickedCard.id === chosen.id;
+
+      // 다른 카드가 들어 있는 칸은 2번 탭으로 교체 확인 (실수 파괴 방지)
+      if (clickedCard && !willMerge) {
+        if (!pendingReplace || pendingReplace.zone !== zone || pendingReplace.idx !== idx) {
+          pendingReplace = { zone, idx };
+          const oldDef = E.CARDS[clickedCard.id];
+          const newDef = E.CARDS[chosen.id];
+          uiMessage = `⚠️ 한 번 더 탭하면 <b>${oldDef.emoji}${oldDef.name}</b> 팔고(+${E.sellPrice(clickedCard)}G) <b>${newDef.emoji}${newDef.name}</b> 배치`;
+          playTone(320, 0.06);
+          render();
+          return;
+        }
+      }
+      pendingReplace = null;
+
+      try {
+        state = E.pickFromPack(state, selectedPackIdx, dest);
+        selectedPackIdx = null;
+        packFlipped = [];
+        recordDiscoveredFromState();
+        saveState();
+        if (willMerge) { sfxLevelUp(); } else { sfxPlace(); }
+        render();
+        if (willMerge) flashSlot(zone, idx);
+      } catch (err) {
+        uiMessage = `⚠️ ${err.message}`;
+        sfxError();
+        render();
+        shakeSlot(zone, idx);
+      }
+      return;
+    }
+
+    const clickedCard = zone === 'row' ? state.row[idx] : state.bench[idx];
+    if (!selectedLoc) {
+      if (!clickedCard) return;
+      selectedLoc = { zone, idx };
+      playTone(320, 0.05);
+      render();
+      return;
+    }
+
+    if (selectedLoc.zone === zone && selectedLoc.idx === idx) {
+      selectedLoc = null;
+      render();
+      return;
+    }
+
+    const srcCard = selectedLoc.zone === 'row' ? state.row[selectedLoc.idx] : state.bench[selectedLoc.idx];
+    const willMerge = srcCard && clickedCard && srcCard.id === clickedCard.id;
+    try {
+      state = E.moveCard(state, selectedLoc, { zone, idx });
+      selectedLoc = null;
+      saveState();
+      if (willMerge) { sfxLevelUp(); } else { sfxPlace(); }
+      render();
+      if (willMerge) flashSlot(zone, idx);
+    } catch (err) {
+      selectedLoc = null;
+      uiMessage = `⚠️ ${err.message}`;
+      sfxError();
+      render();
+      shakeSlot(zone, idx);
+    }
+  }
+
+  function flashSlot(zone, idx) {
+    const el = document.querySelector(`.slot[data-zone="${zone}"][data-idx="${idx}"]`);
+    if (!el) return;
+    el.classList.add('lvup-flash');
+    spawnShockwave(el, '#fde047');
+    burstParticles('⭐', 8);
+    const pop = document.createElement('div');
+    pop.className = 'popup-float big';
+    pop.textContent = '★ Lv UP! ★';
+    el.appendChild(pop);
+    setTimeout(() => { el.classList.remove('lvup-flash'); pop.remove(); }, 700);
+  }
+
+  function spawnPopup(slotIdx, text, isMult = false) {
+    const el = document.querySelector(`.slot[data-zone="row"][data-idx="${slotIdx}"]`);
+    if (!el) return;
+    if (firingTimers.has(slotIdx)) clearTimeout(firingTimers.get(slotIdx));
+    el.classList.remove('firing');
+    void el.offsetWidth;
+    el.classList.add('firing');
+    const pop = document.createElement('div');
+    pop.className = isMult ? 'popup-float big' : 'popup-float';
+    pop.textContent = text;
+    el.appendChild(pop);
+    const tid = setTimeout(() => { el.classList.remove('firing'); pop.remove(); }, 650);
+    firingTimers.set(slotIdx, tid);
+  }
+
+  function shortEventPopup(ev) {
+    if (ev.kind === 'atk' || ev.kind === 'mult' || ev.kind === 'util' || ev.kind === 'amp') {
+      return ev.text.split(' ').pop();
+    }
+    return ev.text.replace(/^[^\s가-힣]+/, '');
+  }
+
+  async function runBattleAnimation(res) {
+    isAnimating = true;
+    selectedLoc = null;
+    render();
+
+    const counter = document.getElementById('battleCounter');
+    const dNum = document.getElementById('battleDNum');
+    const evText = document.getElementById('battleEventText');
+    const enemyBox = document.getElementById('enemyBox');
+    counter.classList.add('active');
+    dNum.textContent = '0';
+    dNum.style.fontSize = '24px';
+    evText.textContent = '전투 시작!';
+
+    const stepMs = speedMult === 0 ? 0 : Math.max(45, Math.round(2800 / Math.max(1, res.events.length) / speedMult));
+
+    if (stepMs > 0) {
+      for (let i = 0; i < res.events.length; i++) {
+        const ev = res.events[i];
+        dNum.textContent = E.formatNum(Math.floor(ev.after));
+        const size = Math.min(48, 22 + Math.floor(Math.log10(Math.max(10, ev.after)) * 4));
+        dNum.style.fontSize = `${size}px`;
+        dNum.classList.add('bump');
+        evText.textContent = ev.text;
+
+        const isMult = ev.kind === 'mult';
+        spawnPopup(ev.slot, shortEventPopup(ev), isMult);
+
+        if (ev.kind === 'atk') {
+          const emojiMatch = ev.text.match(/^(\S+?)[가-힣]/);
+          spawnProjectile(ev.slot, emojiMatch ? emojiMatch[1] : '⚔️');
+          sfxHit(i);
+        } else if (isMult) {
+          spawnShockwave(dNum, '#60a5fa');
+          sfxMult(i, ev.delta);
+          if (ev.delta >= 3) {
+            document.body.classList.add('shake');
+            setTimeout(() => document.body.classList.remove('shake'), 320);
+          }
+          if (ev.delta >= 2) vibrate(30);
+        } else if (ev.kind === 'trigger') {
+          sfxTrigger();
+        } else {
+          playTone(320 + i * 22, 0.06, 'sine', 0.06);
+        }
+
+        enemyBox.classList.remove('hit');
+        void enemyBox.offsetWidth;
+        enemyBox.classList.add('hit');
+
+        await new Promise((r) => setTimeout(r, stepMs));
+        dNum.classList.remove('bump');
+      }
+    }
+
+    dNum.textContent = E.formatNum(res.damage);
+    if (res.win) {
+      evText.textContent = `💥 처치! +${res.gold}G`;
+      burstParticles('💥', 10);
+      burstParticles('🪙', 6);
+      sfxWin();
+    } else {
+      evText.textContent = `💔 패배... 하트 -1 (+${res.gold}G)`;
+      screenFlash('lose');
+      burstParticles('💔', 6);
+      sfxLose();
+    }
+
+    if (speedMult > 0) await new Promise((r) => setTimeout(r, 450 / speedMult));
+    counter.classList.remove('active');
+    isAnimating = false;
+    render();
+  }
+
+  function openGameOverModal() {
+    const backdrop = document.getElementById('modalBackdrop');
+    const box = document.getElementById('modalBox');
+    backdrop.classList.add('open');
+    box.innerHTML = `
+      <h2>💀 패배!</h2>
+      <div style="font-size:15px;">도달 단계: <b>${state.stage}단계</b> · 최고 기록: <b>${meta.bestStage}단계</b></div>
+      <div style="font-size:13px;color:var(--muted);">발견한 카드: ${meta.discovered.length} / ${Object.keys(E.CARDS).length}종</div>
+      <button class="primary" id="btnPlayAgain">한 판 더</button>
+    `;
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      backdrop.classList.remove('open');
+      state = E.newRun(Date.now() & 0xfffffff);
+      selectedLoc = null;
+      selectedPackIdx = null;
+      saveState();
+      render();
+    });
+  }
+
+  function openCodexModal() {
+    if (isAnimating) return;
+    const backdrop = document.getElementById('modalBackdrop');
+    const box = document.getElementById('modalBox');
+    backdrop.classList.add('open');
+    const items = Object.values(E.CARDS).map((def) => {
+      const seen = meta.discovered.includes(def.id);
+      return `<div class="codex-item ${seen ? '' : 'unknown'}" data-cid="${def.id}">
+        <div style="font-size:20px;">${seen ? def.emoji : '❔'}</div>
+        <div style="font-weight:800;">${seen ? def.name : '미발견'}</div>
+        <div style="color:#9aa7c7;">${def.rarity}</div>
+      </div>`;
+    }).join('');
+    box.innerHTML = `
+      <h2>📖 카드 도감 (${meta.discovered.length}/${Object.keys(E.CARDS).length})</h2>
+      <div class="codex-grid">${items}</div>
+      <div id="codexDetail" style="font-size:12px;color:#b8c4e0;min-height:34px;background:var(--panel-2);border-radius:8px;padding:6px 8px;">발견한 카드를 탭하면 설명이 나옵니다.</div>
+      <button id="btnCloseModal">닫기</button>
+    `;
+    box.querySelectorAll('.codex-item').forEach((el) => {
+      el.addEventListener('click', () => {
+        const cid = el.dataset.cid;
+        const det = document.getElementById('codexDetail');
+        if (!meta.discovered.includes(cid)) {
+          det.textContent = '아직 발견하지 않은 카드입니다.';
+          return;
+        }
+        const def = E.CARDS[cid];
+        det.innerHTML = `<b>${def.emoji} ${def.name}</b> (${def.rarity})<br>${def.desc}`;
+      });
+    });
+    document.getElementById('btnCloseModal').addEventListener('click', () => backdrop.classList.remove('open'));
+  }
+
+  // 버튼 연결
+  document.getElementById('btnBuyPack').addEventListener('click', () => {
+    try {
+      state = E.buyPack(state);
+      selectedLoc = null;
+      selectedPackIdx = null;
+      packFlipped = state.pack.map(() => false);
+      sfxPackOpen();
+      saveState();
+      render();
+    } catch (_) {}
+  });
+
+  document.getElementById('btnFlipAll').addEventListener('click', () => {
+    if (!state.pack) return;
+    let hasE = false;
+    state.pack.forEach((c, i) => {
+      packFlipped[i] = true;
+      recordDiscovered(c.id);
+      if (E.CARDS[c.id].rarity === 'E') hasE = true;
+    });
+    if (hasE) {
+      screenFlash('epic');
+      document.body.classList.add('shake');
+      setTimeout(() => document.body.classList.remove('shake'), 480);
+      burstParticles('✨', 18);
+      sfxFlip('E');
+    } else {
+      sfxFlip('R');
+    }
+    if (selectedPackIdx === null) selectedPackIdx = 0;
+    saveState();
+    render();
+  });
+
+  document.getElementById('btnSkipPack').addEventListener('click', () => {
+    try {
+      state = E.skipPack(state);
+      selectedPackIdx = null;
+      packFlipped = [];
+      sfxCoin();
+      saveState();
+      render();
+    } catch (_) {}
+  });
+
+  document.getElementById('btnBuySlot').addEventListener('click', () => {
+    try {
+      state = E.buySlot(state);
+      sfxLevelUp();
+      saveState();
+      render();
+    } catch (_) {}
+  });
+
+  document.getElementById('btnSell').addEventListener('click', () => {
+    if (!selectedLoc) return;
+    try {
+      state = E.sellCard(state, selectedLoc);
+      selectedLoc = null;
+      sfxCoin();
+      saveState();
+      render();
+    } catch (_) {}
+  });
+
+  document.getElementById('btnFight').addEventListener('click', async () => {
+    if (isAnimating || state.over || state.pack) return;
+    const f = E.fight(state);
+    state = f.state;
+    recordDiscoveredFromState();
+    saveState();
+    await runBattleAnimation(f.result);
+  });
+
+  document.getElementById('btnReset').addEventListener('click', (e) => {
+    if (isAnimating) return;
+    if (!resetArmed) {
+      resetArmed = true;
+      e.currentTarget.textContent = '진짜 초기화?';
+      e.currentTarget.classList.add('danger');
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        resetArmed = false;
+        const btn = document.getElementById('btnReset');
+        if (btn) { btn.textContent = '처음부터'; btn.classList.remove('danger'); }
+      }, 3000);
+      return;
+    }
+    resetArmed = false;
+    clearTimeout(resetTimer);
+    e.currentTarget.textContent = '처음부터';
+    e.currentTarget.classList.remove('danger');
+    state = E.newRun(Date.now() & 0xfffffff);
+    selectedLoc = null;
+    selectedPackIdx = null;
+    pendingReplace = null;
+    renderedPackRef = null;
+    packFlipped = [];
+    uiMessage = '';
+    document.getElementById('modalBackdrop').classList.remove('open');
+    saveState();
+    render();
+  });
+
+  document.getElementById('btnCodex').addEventListener('click', openCodexModal);
+
+  document.getElementById('btnSound').addEventListener('click', (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  });
+
+  document.querySelectorAll('.speed-group button').forEach((b) => {
+    b.addEventListener('click', () => {
+      speedMult = Number(b.dataset.speed);
+      document.querySelectorAll('.speed-group button').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+    });
+  });
+
+  // 자동 점검 및 스크린샷 해시 모드
+  function runSelftest() {
+    const errors = [];
+    window.addEventListener('error', (e) => errors.push(e.message || String(e)));
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      state = E.newRun(1);
+      speedMult = 0;
+      soundOn = false;
+      render();
+      for (let round = 0; round < 3; round++) {
+        document.getElementById('btnBuyPack').click();
+        document.getElementById('btnFlipAll').click();
+        const emptyIdx = state.row.findIndex((x) => x === null);
+        if (emptyIdx !== -1) {
+          document.querySelector(`.slot[data-zone="row"][data-idx="${emptyIdx}"]`).click();
+        } else {
+          document.getElementById('btnSkipPack').click();
+        }
+        const f = E.fight(state);
+        state = f.state;
+        render();
+      }
+    } catch (err) {
+      errors.push(err.message || String(err));
+    }
+    const badge = document.createElement('div');
+    badge.id = 'selftest';
+    badge.textContent = errors.length === 0 ? 'SELFTEST OK' : `SELFTEST FAIL: ${errors.join(' | ')}`;
+    if (errors.length > 0) badge.style.color = '#ef4444';
+    document.body.appendChild(badge);
+  }
+
+  function applyShotMode(mode) {
+    document.body.style.width = '390px';
+    document.getElementById('app').style.maxWidth = '390px';
+    document.getElementById('modalBackdrop').style.width = '390px';
+    soundOn = false;
+    state = E.newRun(77);
+    state.stage = 5;
+    state.gold = 34;
+    state.row = [
+      E.makeCard('sword', 2),
+      E.makeCard('fire', 1),
+      E.makeCard('dragon', 1),
+      E.makeCard('gem', 2),
+      null,
+      E.makeCard('twin', 1),
+    ];
+    state.sealedSlot = 0;
+    state.bench[0] = E.makeCard('piggy', 1);
+
+    if (mode === 'shop') {
+      render();
+      return;
+    }
+    if (mode === 'pack') {
+      state.pack = [
+        E.makeCard('crown', 1),
+        E.makeCard('gem', 1),
+        E.makeCard('sword', 1),
+        E.makeCard('dragon', 1),
+        E.makeCard('lens', 1),
+      ];
+      packFlipped = [true, true, true, true, true];
+      selectedPackIdx = 0;
+      render();
+      return;
+    }
+    if (mode === 'battle') {
+      render();
+      const counter = document.getElementById('battleCounter');
+      const dNum = document.getElementById('battleDNum');
+      const evText = document.getElementById('battleEventText');
+      counter.classList.add('active');
+      dNum.textContent = '300';
+      dNum.style.fontSize = '34px';
+      evText.textContent = '💎보석 ×3';
+      spawnPopup(3, '×3', true);
+      spawnShockwave(dNum, '#60a5fa');
+      return;
+    }
+    if (mode === 'over') {
+      state.hearts = 0;
+      state.over = true;
+      meta.bestStage = 12;
+      render();
+    }
+  }
+
+  const hash = location.hash || '';
+  if (hash === '#selftest') {
+    runSelftest();
+  } else if (hash.startsWith('#shot=')) {
+    applyShotMode(hash.slice('#shot='.length));
+  } else {
+    loadState();
+    render();
+  }
+})();
+</script>
+</body>
+</html>
